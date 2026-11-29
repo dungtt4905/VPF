@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/coach_marks/coach_mark_button.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/budget/budget_planner.dart';
@@ -57,6 +58,13 @@ class _PlanSheetState extends State<_PlanSheet> {
   late final TextEditingController _income;
   late final List<_RowState> _rows;
   bool _saving = false;
+
+  // Mục tiêu của coach marks.
+  final GlobalKey _incomeKey = GlobalKey();
+  final GlobalKey _rowsKey = GlobalKey();
+  final GlobalKey _addKey = GlobalKey();
+  final GlobalKey _summaryKey = GlobalKey();
+  final GlobalKey _saveKey = GlobalKey();
 
   @override
   void initState() {
@@ -143,6 +151,29 @@ class _PlanSheetState extends State<_PlanSheet> {
     messenger.showSnackBar(const SnackBar(content: Text('Đã lưu kế hoạch tháng')));
   }
 
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          target: _incomeKey, title: 'Thu nhập dự kiến',
+          description: 'Nhập thu nhập mỗi tháng để chia được theo phần trăm.',
+        ),
+        CoachStep(
+          target: _rowsKey, title: 'Chia vào các hũ',
+          description: 'Nhập phần trăm hoặc số tiền cho từng hũ, ô còn lại tự tính.',
+        ),
+        CoachStep(
+          target: _addKey, title: 'Thêm hũ mới',
+          description: 'Tạo thêm hũ ngay trong lúc lập kế hoạch.',
+        ),
+        CoachStep(
+          target: _summaryKey, title: 'Đã phân bổ',
+          description: 'Còn bao nhiêu chưa chia, hoặc đang vượt thu nhập.',
+        ),
+        CoachStep(
+          target: _saveKey, title: 'Lưu kế hoạch',
+          description: 'Bấm để áp dụng cho tháng này.',
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     final money = CurrencyFormat.vnd;
@@ -157,8 +188,15 @@ class _PlanSheetState extends State<_PlanSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Kế hoạch tháng ${DateTime.now().month}',
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Kế hoạch tháng ${DateTime.now().month}',
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  ),
+                  CoachMarkButton(id: 'budget_plan', steps: _coachSteps),
+                ],
+              ),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 'Chia thu nhập vào các hũ chi tiêu. Nhập % hoặc số tiền đều được.',
@@ -166,6 +204,7 @@ class _PlanSheetState extends State<_PlanSheet> {
               ),
               const SizedBox(height: AppSpacing.lg),
               TextField(
+                key: _incomeKey,
                 controller: _income,
                 keyboardType: TextInputType.number,
                 inputFormatters: const [AmountInputFormatter()],
@@ -194,21 +233,24 @@ class _PlanSheetState extends State<_PlanSheet> {
                 )
               else
                 Flexible(
+                  key: _rowsKey,
                   child: ListView(
                     shrinkWrap: true,
                     children: [for (final r in _rows) _itemRow(r, income > 0)],
                   ),
                 ),
               TextButton.icon(
+                key: _addKey,
                 onPressed: _addJar,
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Thêm hũ mới'),
               ),
               if (_rows.isNotEmpty) ...[
                 const Divider(height: AppSpacing.xl),
-                _summary(income, _allocated),
+                KeyedSubtree(key: _summaryKey, child: _summary(income, _allocated)),
                 const SizedBox(height: AppSpacing.md),
                 SizedBox(
+                  key: _saveKey,
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: _saving ? null : _save,

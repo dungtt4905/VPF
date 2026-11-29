@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/coach_marks/coach_mark_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../../core/currency/currency_format.dart';
@@ -30,8 +31,22 @@ class TransactionListScreen extends StatelessWidget {
   }
 }
 
-class _View extends StatelessWidget {
+class _View extends StatefulWidget {
   const _View();
+
+  @override
+  State<_View> createState() => _ViewState();
+}
+
+class _ViewState extends State<_View> {
+  // Mục tiêu của coach marks.
+  final GlobalKey _tabsKey = GlobalKey();
+  final GlobalKey _filterKey = GlobalKey();
+  final GlobalKey _deleteKey = GlobalKey();
+  final GlobalKey _periodKey = GlobalKey();
+  final GlobalKey _summaryKey = GlobalKey();
+  final GlobalKey _selectAllKey = GlobalKey();
+  final GlobalKey _listKey = GlobalKey();
 
   String _money(double v) => CurrencyFormat.vnd.format(v);
 
@@ -102,6 +117,37 @@ class _View extends StatelessWidget {
     );
   }
 
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          target: _tabsKey, title: 'Tuần hoặc tháng',
+          description: 'Chọn khoảng thời gian hiển thị.',
+        ),
+        CoachStep(
+          target: _periodKey, title: 'Chọn kỳ',
+          description: 'Dùng mũi tên để đổi kỳ, bấm vào giữa để chọn ngày bất kỳ.',
+        ),
+        CoachStep(
+          target: _filterKey, title: 'Bộ lọc',
+          description: 'Lọc theo loại, danh mục, ngân sách và số tiền. Bộ lọc đang bật hiện thành nhãn, bấm x để bỏ.',
+        ),
+        CoachStep(
+          target: _deleteKey, title: 'Xóa nhiều giao dịch',
+          description: 'Bấm để vào chế độ chọn, đánh dấu các giao dịch rồi xóa một lần.',
+        ),
+        CoachStep(
+          target: _summaryKey, title: 'Tổng kết',
+          description: 'Số giao dịch cùng tổng chi và tổng thu của danh sách đang xem.',
+        ),
+        CoachStep(
+          target: _selectAllKey, title: 'Chọn tất cả',
+          description: 'Đánh dấu hoặc bỏ đánh dấu toàn bộ danh sách.',
+        ),
+        CoachStep(
+          target: _listKey, title: 'Danh sách giao dịch',
+          description: 'Giao dịch nhóm theo ngày. Bấm vào một dòng để xem và sửa.',
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<TransactionListCubit, TransactionListState>(
@@ -135,21 +181,34 @@ class _View extends StatelessWidget {
         _header(context, state),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
-          child: PeriodSelector(
-            period: d.period,
-            start: d.start,
-            end: d.end,
-            isCurrent: d.isCurrent,
-            onPrevious: cubit.previous,
-            onNext: cubit.next,
-            onCurrent: cubit.goToCurrent,
-            onPick: cubit.jumpTo,
+          child: Row(
+            children: [
+              Expanded(
+                key: _periodKey,
+                child: PeriodSelector(
+                  period: d.period,
+                  start: d.start,
+                  end: d.end,
+                  isCurrent: d.isCurrent,
+                  onPrevious: cubit.previous,
+                  onNext: cubit.next,
+                  onCurrent: cubit.goToCurrent,
+                  onPick: cubit.jumpTo,
+                ),
+              ),
+              // Đặt cạnh thanh chọn kỳ vì hàng tiêu đề không còn chỗ.
+              const SizedBox(width: AppSpacing.sm),
+              CoachMarkButton(id: 'transaction_list', steps: _coachSteps),
+            ],
           ),
         ),
         _activeFilters(context, d),
-        _summary(d),
-        if (state.isSelecting) _selectAll(context, state),
-        Expanded(child: d.items.isEmpty ? _empty(context, d) : _list(context, state)),
+        KeyedSubtree(key: _summaryKey, child: _summary(d)),
+        if (state.isSelecting) KeyedSubtree(key: _selectAllKey, child: _selectAll(context, state)),
+        Expanded(
+          key: _listKey,
+          child: d.items.isEmpty ? _empty(context, d) : _list(context, state),
+        ),
       ],
     );
   }
@@ -261,6 +320,7 @@ class _View extends StatelessWidget {
             ),
           ),
           Container(
+            key: _tabsKey,
             width: 112,
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(AppRadius.card)),
@@ -268,6 +328,7 @@ class _View extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.sm),
           Badge(
+            key: _filterKey,
             isLabelVisible: count > 0,
             label: Text('$count'),
             backgroundColor: AppColors.primary,
@@ -279,6 +340,7 @@ class _View extends StatelessWidget {
             ),
           ),
           IconButton(
+            key: _deleteKey,
             // Không có gì để xóa thì khóa nút; đang chọn thì luôn bấm được để thoát.
             onPressed: state.isSelecting ? cubit.stopSelecting : (d.items.isEmpty ? null : cubit.startSelecting),
             tooltip: state.isSelecting ? 'Hủy chọn' : 'Xóa',
@@ -437,9 +499,15 @@ class _View extends StatelessWidget {
       padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: AppSpacing.sm),
       child: Row(
         children: [
-          Text(DateFormat('EEEE, d/M/yyyy', 'vi').format(day),
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
-          const Spacer(),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(DateFormat('EEEE, d/M/yyyy', 'vi').format(day),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
           if (spent > 0) Text('-${CurrencyFormat.vnd.compact(spent)}', style: AppText.moneySmall.copyWith(color: AppColors.textSecondary)),
         ],
       ),

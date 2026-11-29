@@ -1,6 +1,7 @@
 import '../../core/theme/app_colors.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../shared/coach_marks/coach_mark_button.dart';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -42,6 +43,16 @@ class _AddTransactionView extends StatefulWidget {
 }
 
 class _AddTransactionViewState extends State<_AddTransactionView> {
+  // Mục tiêu của coach marks.
+  final GlobalKey _imageKey = GlobalKey();
+  final GlobalKey _typeKey = GlobalKey();
+  final GlobalKey _amountKey = GlobalKey();
+  final GlobalKey _dateKey = GlobalKey();
+  final GlobalKey _categoryKey = GlobalKey();
+  final GlobalKey _paymentKey = GlobalKey();
+  final GlobalKey _noteKey = GlobalKey();
+  final GlobalKey _saveKey = GlobalKey();
+
   String? _selectedCategoryId; // syncId (UUID) của category
   String? _selectedCategoryName;
   String _selectedPayment = 'Cash';
@@ -128,6 +139,41 @@ class _AddTransactionViewState extends State<_AddTransactionView> {
     );
   }
 
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          target: _imageKey, title: 'Ảnh giao dịch',
+          description: 'Chạm để chụp hoặc chọn ảnh hóa đơn, món đồ. Không bắt buộc.',
+        ),
+        CoachStep(
+          target: _typeKey, title: 'Chi hay thu',
+          description: 'Chọn loại giao dịch. Danh mục bên dưới đổi theo loại.',
+        ),
+        CoachStep(
+          target: _amountKey, title: 'Số tiền',
+          description: 'Nhập số tiền. Nếu khoản chi ảnh hưởng đến ngân sách, cảnh báo sẽ hiện ngay bên dưới.',
+        ),
+        CoachStep(
+          target: _dateKey, title: 'Ngày giờ',
+          description: 'Mặc định là bây giờ, bấm để đổi.',
+        ),
+        CoachStep(
+          target: _categoryKey, title: 'Danh mục',
+          description: 'Vuốt ngang để xem thêm và chạm để chọn.',
+        ),
+        CoachStep(
+          target: _paymentKey, title: 'Phương thức thanh toán',
+          description: 'Tiền mặt hoặc chuyển khoản.',
+        ),
+        CoachStep(
+          target: _noteKey, title: 'Ghi chú',
+          description: 'Thêm mô tả để dễ nhớ.',
+        ),
+        CoachStep(
+          target: _saveKey, title: 'Lưu giao dịch',
+          description: 'Bấm để lưu. Khoản chi làm vượt ngân sách sẽ được hỏi xác nhận.',
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -143,12 +189,12 @@ class _AddTransactionViewState extends State<_AddTransactionView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: AppSpacing.lg),
-                    _buildImageCaptureArea(),
+                    KeyedSubtree(key: _imageKey, child: _buildImageCaptureArea()),
                     const SizedBox(height: AppSpacing.xl),
-                    _buildTypeToggle(),
+                    KeyedSubtree(key: _typeKey, child: _buildTypeToggle()),
                     const SizedBox(height: 20),
                     _buildSectionLabel('SỐ TIỀN'),
-                    _buildAmountInput(),
+                    KeyedSubtree(key: _amountKey, child: _buildAmountInput()),
                     BudgetImpactBanner(
                       amountController: _amountController,
                       categoryId: _selectedCategoryId,
@@ -158,17 +204,17 @@ class _AddTransactionViewState extends State<_AddTransactionView> {
                     const SizedBox(height: AppSpacing.lg),
                     _buildSectionLabel('NGÀY GIỜ'),
                     const SizedBox(height: AppSpacing.sm),
-                    _buildDateTimeField(),
+                    KeyedSubtree(key: _dateKey, child: _buildDateTimeField()),
                     const Divider(height: 32, color: Colors.black12),
-                    _buildCategorySection(),
+                    KeyedSubtree(key: _categoryKey, child: _buildCategorySection()),
                     const SizedBox(height: AppSpacing.xl),
-                    _buildPaymentSection(),
+                    KeyedSubtree(key: _paymentKey, child: _buildPaymentSection()),
                     const SizedBox(height: AppSpacing.xl),
                     _buildSectionLabel('GHI CHÚ'),
                     const SizedBox(height: AppSpacing.sm),
-                    _buildNoteInput(),
+                    KeyedSubtree(key: _noteKey, child: _buildNoteInput()),
                     const SizedBox(height: AppSpacing.xxl),
-                    _buildSaveButton(),
+                    KeyedSubtree(key: _saveKey, child: _buildSaveButton()),
                     const SizedBox(height: 40),
                   ],
                 ),
@@ -200,6 +246,10 @@ class _AddTransactionViewState extends State<_AddTransactionView> {
                 child: const Icon(Icons.close, size: 20, color: Colors.black87),
               ),
             ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: CoachMarkButton(id: 'add_transaction', steps: _coachSteps),
           ),
           const Text(
             'Thêm giao dịch',

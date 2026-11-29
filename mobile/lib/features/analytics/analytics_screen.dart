@@ -4,6 +4,7 @@ import '../../shared/widgets/money_text.dart';
 import '../../shared/widgets/period_selector.dart';
 import '../../shared/widgets/transaction_image.dart';
 import 'package:flutter/material.dart';
+import '../../shared/coach_marks/coach_mark_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../../core/di/injection.dart';
@@ -34,6 +35,14 @@ class _AnalyticsView extends StatefulWidget {
 }
 
 class _AnalyticsViewState extends State<_AnalyticsView> {
+  // Mục tiêu của coach marks.
+  final GlobalKey _tabsKey = GlobalKey();
+  final GlobalKey _periodKey = GlobalKey();
+  final GlobalKey _statsKey = GlobalKey();
+  final GlobalKey _trendKey = GlobalKey();
+  final GlobalKey _breakdownKey = GlobalKey();
+  final GlobalKey _topKey = GlobalKey();
+
   String _formatMoneyShort(double amount) => CurrencyFormat.vnd.compact(amount);
 
   BoxDecoration _cardDecoration() => BoxDecoration(
@@ -42,6 +51,33 @@ class _AnalyticsViewState extends State<_AnalyticsView> {
         border: Border.all(color: AppColors.border),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 12, offset: const Offset(0, 4))],
       );
+
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          target: _tabsKey, title: 'Tuần hoặc tháng',
+          description: 'Chọn xem phân tích theo tuần hay theo tháng.',
+        ),
+        CoachStep(
+          target: _periodKey, title: 'Chọn kỳ',
+          description: 'Dùng mũi tên để lùi hoặc tiến một kỳ, bấm vào giữa để chọn ngày bất kỳ.',
+        ),
+        CoachStep(
+          target: _statsKey, title: 'Thu, chi, số dư',
+          description: 'Ba con số tổng kết của kỳ đang xem.',
+        ),
+        CoachStep(
+          target: _trendKey, title: 'So với kỳ trước',
+          description: 'Mức chi tăng hay giảm bao nhiêu phần trăm so với kỳ liền trước.',
+        ),
+        CoachStep(
+          target: _breakdownKey, title: 'Chi tiêu theo danh mục',
+          description: 'Biểu đồ tròn và tỷ trọng của từng danh mục.',
+        ),
+        CoachStep(
+          target: _topKey, title: 'Khoản chi lớn nhất',
+          description: 'Các khoản chi lớn nhất trong kỳ, xếp theo thứ hạng.',
+        ),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -65,18 +101,18 @@ class _AnalyticsViewState extends State<_AnalyticsView> {
                 children: [
                   _buildHeader(data),
                   const SizedBox(height: AppSpacing.md),
-                  _buildPeriodSelector(data),
+                  KeyedSubtree(key: _periodKey, child: _buildPeriodSelector(data)),
                   const SizedBox(height: 20),
-                  _buildStatCardsRow(data),
+                  KeyedSubtree(key: _statsKey, child: _buildStatCardsRow(data)),
                   const SizedBox(height: AppSpacing.lg),
-                  _buildTrendCard(data),
+                  KeyedSubtree(key: _trendKey, child: _buildTrendCard(data)),
                   const SizedBox(height: AppSpacing.xl),
                   if (isEmpty)
                     _buildEmptyState(data)
                   else ...[
-                    _buildCategoryBreakdownSection(data),
+                    KeyedSubtree(key: _breakdownKey, child: _buildCategoryBreakdownSection(data)),
                     const SizedBox(height: AppSpacing.xl),
-                    _buildTopExpensesSection(data),
+                    KeyedSubtree(key: _topKey, child: _buildTopExpensesSection(data)),
                   ],
                   const SizedBox(height: AppSpacing.xl),
                 ],
@@ -120,13 +156,23 @@ class _AnalyticsViewState extends State<_AnalyticsView> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          'Phân tích',
-          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
-          semanticsLabel: isWeek ? 'Phân tích theo tuần' : 'Phân tích theo tháng',
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Phân tích',
+              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+              semanticsLabel: isWeek ? 'Phân tích theo tuần' : 'Phân tích theo tháng',
+            ),
+          ),
         ),
+        const SizedBox(width: AppSpacing.sm),
+        CoachMarkButton(id: 'analytics', steps: _coachSteps),
+        const SizedBox(width: AppSpacing.sm),
         Container(
-          width: 150,
+          key: _tabsKey,
+          width: 140,
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: AppColors.primarySoft,
@@ -369,10 +415,17 @@ class _AnalyticsViewState extends State<_AnalyticsView> {
             children: [
               Text('Tổng chi', style: AppText.caption),
               const SizedBox(height: 2),
-              MoneyText(
-                data.totalExpense,
-                style: AppText.moneyLarge.copyWith(fontSize: 20, color: AppColors.textPrimary),
-                unitScale: 0.6,
+              // Giữ số tiền nằm gọn trong lỗ của biểu đồ (đường kính 132).
+              SizedBox(
+                width: 116,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: MoneyText(
+                    data.totalExpense,
+                    style: AppText.moneyLarge.copyWith(fontSize: 20, color: AppColors.textPrimary),
+                    unitScale: 0.6,
+                  ),
+                ),
               ),
             ],
           ),

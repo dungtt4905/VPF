@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/coach_marks/coach_mark_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/currency/currency_format.dart';
 import '../../core/theme/app_colors.dart';
@@ -18,8 +19,27 @@ Future<void> showUnassignedSheet(BuildContext context) {
   );
 }
 
-class _UnassignedSheet extends StatelessWidget {
+class _UnassignedSheet extends StatefulWidget {
   const _UnassignedSheet();
+
+  @override
+  State<_UnassignedSheet> createState() => _UnassignedSheetState();
+}
+
+class _UnassignedSheetState extends State<_UnassignedSheet> {
+  // Mục tiêu của coach marks.
+  final GlobalKey _listKey = GlobalKey();
+
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          title: 'Chưa vào hũ nào',
+          description: 'Đây là các danh mục có chi tiêu trong tháng nhưng chưa được tính vào hũ nào.',
+        ),
+        CoachStep(
+          target: _listKey, title: 'Xếp vào hũ',
+          description: 'Bấm "Chọn hũ" ở từng dòng để chuyển danh mục vào hũ phù hợp.',
+        ),
+      ];
 
   /// Chọn hũ đích rồi chuyển danh mục vào. Hũ tổng không nhận danh mục riêng nên không có trong danh sách.
   Future<void> _assign(BuildContext context, UnassignedSpend u, List<BudgetData> jars) async {
@@ -56,7 +76,14 @@ class _UnassignedSheet extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Chưa vào hũ nào', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text('Chưa vào hũ nào', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                      ),
+                      CoachMarkButton(id: 'budget_unassigned', steps: _coachSteps),
+                    ],
+                  ),
                   const SizedBox(height: AppSpacing.xs),
                   Text('Chi tiêu tháng này của các danh mục chưa thuộc hũ nào.', style: AppText.caption),
                   const SizedBox(height: AppSpacing.lg),
@@ -67,6 +94,7 @@ class _UnassignedSheet extends StatelessWidget {
                     )
                   else
                     Flexible(
+                      key: _listKey,
                       child: ListView(
                         shrinkWrap: true,
                         children: [

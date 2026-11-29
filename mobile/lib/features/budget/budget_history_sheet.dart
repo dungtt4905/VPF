@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/coach_marks/coach_mark_button.dart';
 import '../../core/budget/budget_progress.dart';
 import '../../core/currency/currency_format.dart';
 import '../../core/theme/app_colors.dart';
@@ -16,18 +17,43 @@ Future<void> showBudgetHistory(BuildContext context, BudgetData item) {
   );
 }
 
-class _HistorySheet extends StatelessWidget {
+class _HistorySheet extends StatefulWidget {
   final BudgetData item;
   const _HistorySheet({required this.item});
 
+  @override
+  State<_HistorySheet> createState() => _HistorySheetState();
+}
+
+class _HistorySheetState extends State<_HistorySheet> {
   static const _shown = 6;
+
+  // Mục tiêu của coach marks.
+  final GlobalKey _statsKey = GlobalKey();
+  final GlobalKey _listKey = GlobalKey();
 
   String _label(BudgetPeriodResult r) {
     return 'Tháng ${r.start.month}/${r.start.year}';
   }
 
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          title: 'Lịch sử ngân sách',
+          description: 'Kết quả 6 tháng gần nhất đã kết thúc: mỗi tháng giữ được hay vượt hạn mức.',
+        ),
+        CoachStep(
+          target: _statsKey, title: 'Chuỗi giữ ngân sách',
+          description: 'Số tháng liên tiếp và tổng số tháng bạn giữ được.',
+        ),
+        CoachStep(
+          target: _listKey, title: 'Từng tháng',
+          description: 'Số đã dùng so với hạn mức, phần dư hoặc vượt.',
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
+    final item = widget.item;
     final name = item.name;
     final all = item.history;
     final recent = all.reversed.take(_shown).toList(); // mới nhất trước
@@ -44,7 +70,14 @@ class _HistorySheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Lịch sử · $name', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Lịch sử · $name', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  ),
+                  CoachMarkButton(id: 'budget_history', steps: _coachSteps),
+                ],
+              ),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 item.jar.rollover
@@ -63,6 +96,7 @@ class _HistorySheet extends StatelessWidget {
                 )
               else ...[
                 Row(
+                  key: _statsKey,
                   children: [
                     _chip(Icons.local_fire_department_rounded, '$streak $unit liên tiếp',
                         streak >= 2 ? AppColors.warningSoft : AppColors.background,
@@ -74,6 +108,7 @@ class _HistorySheet extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 Flexible(
+                  key: _listKey,
                   child: ListView(
                     shrinkWrap: true,
                     children: [for (final r in recent) _row(r)],

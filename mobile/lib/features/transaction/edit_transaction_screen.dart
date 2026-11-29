@@ -1,6 +1,7 @@
 import '../../core/theme/app_colors.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../shared/coach_marks/coach_mark_button.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'payment_methods.dart';
@@ -108,6 +109,16 @@ class _EditTransactionView extends StatefulWidget {
 }
 
 class _EditTransactionViewState extends State<_EditTransactionView> {
+  // Mục tiêu của coach marks.
+  final GlobalKey _imageKey = GlobalKey();
+  final GlobalKey _amountKey = GlobalKey();
+  final GlobalKey _categoryKey = GlobalKey();
+  final GlobalKey _dateKey = GlobalKey();
+  final GlobalKey _paymentKey = GlobalKey();
+  final GlobalKey _noteKey = GlobalKey();
+  final GlobalKey _saveKey = GlobalKey();
+  final GlobalKey _deleteKey = GlobalKey();
+
   late TextEditingController _amountController;
   late TextEditingController _noteController;
   late String _selectedCategory;
@@ -294,6 +305,41 @@ class _EditTransactionViewState extends State<_EditTransactionView> {
     );
   }
 
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          target: _imageKey, title: 'Ảnh minh chứng',
+          description: 'Thêm, đổi hoặc xóa ảnh của giao dịch.',
+        ),
+        CoachStep(
+          target: _amountKey, title: 'Số tiền',
+          description: 'Sửa số tiền. Ảnh hưởng đến ngân sách được cảnh báo ngay bên dưới.',
+        ),
+        CoachStep(
+          target: _categoryKey, title: 'Danh mục',
+          description: 'Bấm để chọn danh mục khác.',
+        ),
+        CoachStep(
+          target: _dateKey, title: 'Ngày giờ',
+          description: 'Bấm để đổi thời điểm giao dịch.',
+        ),
+        CoachStep(
+          target: _paymentKey, title: 'Phương thức thanh toán',
+          description: 'Chọn tiền mặt hoặc chuyển khoản.',
+        ),
+        CoachStep(
+          target: _noteKey, title: 'Ghi chú',
+          description: 'Sửa hoặc thêm mô tả.',
+        ),
+        CoachStep(
+          target: _saveKey, title: 'Lưu thay đổi',
+          description: 'Nhớ bấm nút này, đóng màn hình sẽ không lưu.',
+        ),
+        CoachStep(
+          target: _deleteKey, title: 'Xóa giao dịch',
+          description: 'Xóa hẳn giao dịch này, có hỏi xác nhận trước.',
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -308,10 +354,10 @@ class _EditTransactionViewState extends State<_EditTransactionView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildImageArea(),
+                    KeyedSubtree(key: _imageKey, child: _buildImageArea()),
                     const SizedBox(height: AppSpacing.xl),
                     _buildSectionLabel('SỐ TIỀN'),
-                    _buildAmountInput(),
+                    KeyedSubtree(key: _amountKey, child: _buildAmountInput()),
                     BudgetImpactBanner(
                       amountController: _amountController,
                       categoryId: _selectedCategory,
@@ -322,23 +368,23 @@ class _EditTransactionViewState extends State<_EditTransactionView> {
                     const Divider(height: 32, color: Colors.black12),
                     _buildSectionLabel('DANH MỤC'),
                     const SizedBox(height: AppSpacing.sm),
-                    _buildCategoryField(),
+                    KeyedSubtree(key: _categoryKey, child: _buildCategoryField()),
                     const SizedBox(height: 20),
                     _buildSectionLabel('NGÀY GIỜ'),
                     const SizedBox(height: AppSpacing.sm),
-                    _buildDateTimeField(),
+                    KeyedSubtree(key: _dateKey, child: _buildDateTimeField()),
                     const SizedBox(height: 20),
                     _buildSectionLabel('PHƯƠNG THỨC THANH TOÁN'),
                     const SizedBox(height: AppSpacing.sm),
-                    _buildPaymentMethodSegment(),
+                    KeyedSubtree(key: _paymentKey, child: _buildPaymentMethodSegment()),
                     const SizedBox(height: 20),
                     _buildSectionLabel('GHI CHÚ'),
                     const SizedBox(height: AppSpacing.sm),
-                    _buildNoteInput(),
+                    KeyedSubtree(key: _noteKey, child: _buildNoteInput()),
                     const SizedBox(height: AppSpacing.xxl),
-                    _buildSaveButton(),
+                    KeyedSubtree(key: _saveKey, child: _buildSaveButton()),
                     const SizedBox(height: AppSpacing.lg),
-                    _buildDeleteButton(),
+                    KeyedSubtree(key: _deleteKey, child: _buildDeleteButton()),
                     const SizedBox(height: AppSpacing.xxl),
                   ],
                 ),
@@ -370,6 +416,10 @@ class _EditTransactionViewState extends State<_EditTransactionView> {
                 child: const Icon(Icons.close, size: 20, color: Colors.black87),
               ),
             ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: CoachMarkButton(id: 'edit_transaction', steps: _coachSteps),
           ),
           const Text(
             'Sửa giao dịch',

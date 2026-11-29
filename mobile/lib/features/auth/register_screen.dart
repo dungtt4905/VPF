@@ -1,5 +1,6 @@
 import '../../core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import '../../shared/coach_marks/coach_mark_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'cubit/auth_cubit.dart';
@@ -12,6 +13,13 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
+  // Mục tiêu của coach marks.
+  final GlobalKey _nameKey = GlobalKey();
+  final GlobalKey _emailKey = GlobalKey();
+  final GlobalKey _passKey = GlobalKey();
+  final GlobalKey _submitKey = GlobalKey();
+  final GlobalKey _backKey = GlobalKey();
+
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
@@ -24,6 +32,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          target: _nameKey, title: 'Họ và tên',
+          description: 'Tên này hiển thị trong ứng dụng và trên báo cáo.',
+        ),
+        CoachStep(
+          target: _emailKey, title: 'Email',
+          description: 'Dùng để đăng nhập.',
+        ),
+        CoachStep(
+          target: _passKey, title: 'Mật khẩu',
+          description: 'Đặt mật khẩu cho tài khoản.',
+        ),
+        CoachStep(
+          target: _submitKey, title: 'Đăng ký',
+          description: 'Bấm để tạo tài khoản và vào ứng dụng.',
+        ),
+        CoachStep(
+          target: _backKey, title: 'Quay lại',
+          description: 'Trở về màn đăng nhập.',
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -31,7 +62,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
+        actions: [
+          CoachMarkButton(id: 'register', steps: _coachSteps),
+          const SizedBox(width: AppSpacing.lg),
+        ],
         leading: IconButton(
+          key: _backKey,
           icon: const Icon(Icons.arrow_back, color: Colors.black87),
           onPressed: () => context.go('/login'),
         ),
@@ -50,6 +86,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: AppSpacing.xxl),
               TextField(
+                key: _nameKey,
                 controller: _nameCtrl,
                 decoration: InputDecoration(
                   labelText: 'Họ và tên',
@@ -59,6 +96,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
               TextField(
+                key: _emailKey,
                 controller: _emailCtrl,
                 keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(
@@ -69,6 +107,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
               TextField(
+                key: _passKey,
                 controller: _passCtrl,
                 obscureText: true,
                 decoration: InputDecoration(
@@ -79,6 +118,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: AppSpacing.xl),
               BlocConsumer<AuthCubit, AuthState>(
+                key: _submitKey,
                 listener: (context, state) {
                   if (state is AuthError) {
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(state.message), backgroundColor: Colors.red));

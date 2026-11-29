@@ -10,6 +10,7 @@ import '../../core/theme/app_colors.dart';
 import '../../shared/widgets/transaction_image.dart';
 import '../../shared/widgets/user_avatar.dart';
 import 'package:flutter/material.dart';
+import '../../shared/coach_marks/coach_mark_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/currency/currency_format.dart';
 
@@ -48,6 +49,13 @@ class _HomeScreenView extends StatefulWidget {
 }
 
 class _HomeScreenViewState extends State<_HomeScreenView> {
+  // Mục tiêu của coach marks.
+  final GlobalKey _toggleKey = GlobalKey();
+  final GlobalKey _calendarKey = GlobalKey();
+  final GlobalKey _summaryKey = GlobalKey();
+  final GlobalKey _recentKey = GlobalKey();
+  final GlobalKey _gridKey = GlobalKey();
+
   bool isCalendarView = true;
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
@@ -124,6 +132,29 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
     );
   }
 
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          target: _toggleKey, title: 'Chế độ xem',
+          description: 'Chuyển giữa "Lịch" và "Lưới ảnh". Bấm "Danh sách" để mở toàn bộ giao dịch, có bộ lọc.',
+        ),
+        CoachStep(
+          target: _calendarKey, title: 'Lịch chi tiêu',
+          description: 'Vuốt ngang để đổi tháng. Ngày có ảnh hiện ảnh thu nhỏ, bấm vào một ngày để xem chi tiết.',
+        ),
+        CoachStep(
+          target: _summaryKey, title: 'Tổng quan tháng',
+          description: 'Tổng chi, tổng thu và mức chi trung bình mỗi ngày của tháng đang xem.',
+        ),
+        CoachStep(
+          target: _recentKey, title: 'Giao dịch gần đây',
+          description: 'Bấm vào một thẻ để xem ảnh, hoặc sửa nếu giao dịch không có ảnh.',
+        ),
+        CoachStep(
+          target: _gridKey, title: 'Lưới ảnh',
+          description: 'Mọi giao dịch có ảnh. Bấm vào ảnh để xem toàn màn hình.',
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -169,21 +200,21 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                 children: [
                   _buildHeader(),
                   const SizedBox(height: AppSpacing.xl),
-                  _buildToggle(),
+                  KeyedSubtree(key: _toggleKey, child: _buildToggle()),
                   const SizedBox(height: AppSpacing.xl),
 
                   if (isCalendarView) ...[
-                    _buildCalendar(photoTxMap),
+                    KeyedSubtree(key: _calendarKey, child: _buildCalendar(photoTxMap)),
                     const SizedBox(height: AppSpacing.xl),
-                    _buildSummaryCard(totalExpense, totalIncome, avgPerDay),
+                    KeyedSubtree(key: _summaryKey, child: _buildSummaryCard(totalExpense, totalIncome, avgPerDay)),
                     const SizedBox(height: AppSpacing.xxl),
                     const Text('Giao dịch gần đây', style: AppText.sectionTitle),
                     const SizedBox(height: AppSpacing.lg),
-                    _buildRecentExpenses(recentTx),
+                    KeyedSubtree(key: _recentKey, child: _buildRecentExpenses(recentTx)),
                   ] else ...[
-                    _buildSummaryCard(totalExpense, totalIncome, avgPerDay),
+                    KeyedSubtree(key: _summaryKey, child: _buildSummaryCard(totalExpense, totalIncome, avgPerDay)),
                     const SizedBox(height: AppSpacing.xl),
-                    _buildPhotoGrid(txWithPhotos),
+                    KeyedSubtree(key: _gridKey, child: _buildPhotoGrid(txWithPhotos)),
                   ],
                   const SizedBox(height: 40),
                 ],
@@ -200,14 +231,23 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Xin chào, $_name 👋', style: const TextStyle(fontSize: 16, color: Colors.grey)),
-            const SizedBox(height: AppSpacing.xs),
-            Text(monthStr, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.black)),
-          ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Xin chào, $_name 👋', style: const TextStyle(fontSize: 16, color: Colors.grey)),
+              const SizedBox(height: AppSpacing.xs),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(monthStr, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.black)),
+              ),
+            ],
+          ),
         ),
+        const SizedBox(width: AppSpacing.sm),
+        CoachMarkButton(id: 'home', steps: _coachSteps, replayIntro: true),
+        const SizedBox(width: AppSpacing.md),
         const UserAvatar(radius: 24),
       ],
     );
@@ -273,6 +313,7 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
       calendarFormat: CalendarFormat.month,
       startingDayOfWeek: StartingDayOfWeek.sunday,
       headerVisible: false,
+      daysOfWeekHeight: 24, // mặc định 16 làm cụt chân chữ khi cỡ chữ hệ thống lớn
       daysOfWeekStyle: const DaysOfWeekStyle(
         weekdayStyle: TextStyle(color: Colors.grey, fontWeight: FontWeight.w600),
         weekendStyle: TextStyle(color: Colors.grey, fontWeight: FontWeight.w600),

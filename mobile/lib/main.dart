@@ -14,6 +14,7 @@ import 'core/repositories/transaction_repository.dart';
 import 'core/services/budget_notification_service.dart';
 import 'core/services/avatar_service.dart';
 import 'core/services/transaction_reminder_service.dart';
+import 'shared/coach_marks/coach_mark_store.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,6 +25,7 @@ void main() async {
   await setupInjection();
 
   await getIt<AvatarService>().load();
+  await CoachMarkStore.instance.load();
 
   // Khởi tạo dữ liệu danh mục mặc định
   await getIt<CategoryRepository>().seedDefaultCategories();

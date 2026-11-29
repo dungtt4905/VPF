@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/coach_marks/coach_mark_button.dart';
 import 'package:flutter/services.dart';
 import '../../../core/currency/amount_input_formatter.dart';
 import '../../../core/theme/app_colors.dart';
@@ -48,6 +49,14 @@ class _FilterSheetState extends State<_FilterSheet> {
   late final TextEditingController _max = TextEditingController(
       text: widget.initial.maxAmount == null ? '' : AmountInputFormatter.format(widget.initial.maxAmount!));
   String? _error;
+
+  // Mục tiêu của coach marks.
+  final GlobalKey _typeKey = GlobalKey();
+  final GlobalKey _categoryKey = GlobalKey();
+  final GlobalKey _budgetKey = GlobalKey();
+  final GlobalKey _amountKey = GlobalKey();
+  final GlobalKey _resetKey = GlobalKey();
+  final GlobalKey _applyKey = GlobalKey();
 
   @override
   void dispose() {
@@ -109,7 +118,8 @@ class _FilterSheetState extends State<_FilterSheet> {
     );
   }
 
-  Widget _section(String title, Widget child) => Padding(
+  Widget _section(String title, Widget child, {Key? key}) => Padding(
+        key: key,
         padding: const EdgeInsets.only(bottom: AppSpacing.xl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,6 +242,33 @@ class _FilterSheetState extends State<_FilterSheet> {
     );
   }
 
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          target: _typeKey, title: 'Loại giao dịch',
+          description: 'Xem tất cả, chỉ khoản chi hoặc chỉ khoản thu.',
+        ),
+        CoachStep(
+          target: _categoryKey, title: 'Danh mục',
+          description: 'Chọn một hay nhiều danh mục. Chọn danh mục cha sẽ gồm cả danh mục con.',
+        ),
+        CoachStep(
+          target: _budgetKey, title: 'Ngân sách',
+          description: 'Lọc khoản chi theo hũ, hoặc những khoản chưa thuộc ngân sách nào.',
+        ),
+        CoachStep(
+          target: _amountKey, title: 'Số tiền',
+          description: 'Giới hạn khoảng số tiền từ và đến.',
+        ),
+        CoachStep(
+          target: _resetKey, title: 'Đặt lại',
+          description: 'Bỏ hết các lựa chọn đang có.',
+        ),
+        CoachStep(
+          target: _applyKey, title: 'Áp dụng',
+          description: 'Bấm để lọc danh sách. Đóng bảng mà không bấm thì bộ lọc giữ nguyên.',
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     final cats = widget.categories.where((c) => _type == null || c.type == _type).toList()
@@ -248,7 +285,8 @@ class _FilterSheetState extends State<_FilterSheet> {
             child: Row(
               children: [
                 const Expanded(child: Text('Bộ lọc', style: AppText.sectionTitle)),
-                TextButton(onPressed: _reset, child: const Text('Đặt lại')),
+                CoachMarkButton(id: 'transaction_filter', steps: _coachSteps),
+                TextButton(key: _resetKey, onPressed: _reset, child: const Text('Đặt lại')),
                 IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
               ],
             ),
@@ -266,8 +304,9 @@ class _FilterSheetState extends State<_FilterSheet> {
                       _chip('Chi', _type == TransactionType.expense, () => _setType(TransactionType.expense)),
                       _chip('Thu', _type == TransactionType.income, () => _setType(TransactionType.income)),
                     ]),
+                    key: _typeKey,
                   ),
-                  _section('Danh mục', _categoryList(cats)),
+                  _section('Danh mục', _categoryList(cats), key: _categoryKey),
                   if (!budgetDisabled)
                     _section(
                       'Ngân sách (khoản chi)',
@@ -275,6 +314,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                         for (final j in widget.jars) _chip(j.name, _jarKeys.contains(j.key), () => _toggle(_jarKeys, j.key)),
                         _chip('Chưa có ngân sách', _noBudget, () => setState(() => _noBudget = !_noBudget)),
                       ]),
+                      key: _budgetKey,
                     ),
                   _section(
                     'Số tiền',
@@ -293,6 +333,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                           ),
                       ],
                     ),
+                    key: _amountKey,
                   ),
                 ],
               ),
@@ -301,6 +342,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpacing.page, AppSpacing.sm, AppSpacing.page, AppSpacing.lg),
             child: SizedBox(
+              key: _applyKey,
               width: double.infinity,
               height: 48,
               child: FilledButton(

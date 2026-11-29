@@ -83,10 +83,16 @@ class PeriodSelector extends StatelessWidget {
                       children: [
                         const Icon(Icons.calendar_month_outlined, size: 16, color: AppColors.primaryDark),
                         const SizedBox(width: 6),
-                        Text(
-                          label,
-                          style: const TextStyle(
-                              color: AppColors.primaryDark, fontWeight: FontWeight.w700, fontSize: 14),
+                        // Chỗ hẹp thì nhãn kỳ tự thu nhỏ.
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              label,
+                              style: const TextStyle(
+                                  color: AppColors.primaryDark, fontWeight: FontWeight.w700, fontSize: 14),
+                            ),
+                          ),
                         ),
                       ],
                     ),

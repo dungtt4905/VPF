@@ -1,5 +1,6 @@
 import '../../core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import '../../shared/coach_marks/coach_mark_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/di/injection.dart';
 import '../../core/repositories/category_repository.dart';
@@ -30,8 +31,28 @@ class _ManageCategoriesView extends StatefulWidget {
 class _ManageCategoriesViewState extends State<_ManageCategoriesView> {
   TransactionType _selectedTab = TransactionType.expense;
 
+  // Mục tiêu của coach marks.
+  final GlobalKey _tabKey = GlobalKey();
+  final GlobalKey _listKey = GlobalKey();
+  final GlobalKey _addKey = GlobalKey();
+
   // Track expanded states (using syncId for uniqueness)
   final Set<String> _expandedCategoryIds = {};
+
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          target: _tabKey, title: 'Chi tiêu và thu nhập',
+          description: 'Chuyển giữa hai nhóm danh mục.',
+        ),
+        CoachStep(
+          target: _listKey, title: 'Danh sách danh mục',
+          description: 'Biểu tượng bút chì để sửa, thùng rác để xóa ngay (không hỏi lại). Mũi tên mở danh mục con.',
+        ),
+        CoachStep(
+          target: _addKey, title: 'Thêm danh mục',
+          description: 'Tạo danh mục mới với biểu tượng, màu sắc và danh mục cha.',
+        ),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -44,10 +65,11 @@ class _ManageCategoriesViewState extends State<_ManageCategoriesView> {
             const SizedBox(height: AppSpacing.md),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20.0),
-              child: _buildSegmentedTab(),
+              child: KeyedSubtree(key: _tabKey, child: _buildSegmentedTab()),
             ),
             const SizedBox(height: AppSpacing.lg),
             Expanded(
+              key: _listKey,
               child: BlocBuilder<CategoryCubit, CategoryState>(
                 builder: (context, state) {
                   if (state is! CategoryLoaded) {
@@ -75,7 +97,7 @@ class _ManageCategoriesViewState extends State<_ManageCategoriesView> {
             ),
             Padding(
               padding: const EdgeInsets.all(20.0),
-              child: _buildAddCategoryButton(context),
+              child: KeyedSubtree(key: _addKey, child: _buildAddCategoryButton(context)),
             ),
           ],
         ),
@@ -103,6 +125,10 @@ class _ManageCategoriesViewState extends State<_ManageCategoriesView> {
                 child: const Icon(Icons.arrow_back, size: 20, color: Colors.black87),
               ),
             ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: CoachMarkButton(id: 'categories', steps: _coachSteps),
           ),
           const Text(
             'Quản lý danh mục',
@@ -340,6 +366,13 @@ class _CategoryFormSheetState extends State<_CategoryFormSheet> {
   late String _color;
   String? _parentId;
 
+  // Mục tiêu của coach marks.
+  final GlobalKey _nameKey = GlobalKey();
+  final GlobalKey _iconKey = GlobalKey();
+  final GlobalKey _colorKey = GlobalKey();
+  final GlobalKey _parentKey = GlobalKey();
+  final GlobalKey _submitKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -366,6 +399,29 @@ class _CategoryFormSheetState extends State<_CategoryFormSheet> {
     widget.onSubmit(name, _icon, _color, _parentId);
   }
 
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          target: _nameKey, title: 'Tên danh mục',
+          description: 'Đặt tên ngắn gọn, dễ nhận ra.',
+        ),
+        CoachStep(
+          target: _iconKey, title: 'Biểu tượng',
+          description: 'Chọn hình đại diện cho danh mục.',
+        ),
+        CoachStep(
+          target: _colorKey, title: 'Màu sắc',
+          description: 'Màu này dùng trên biểu đồ và danh sách.',
+        ),
+        CoachStep(
+          target: _parentKey, title: 'Danh mục cha',
+          description: 'Chọn nếu đây là danh mục con của một danh mục khác.',
+        ),
+        CoachStep(
+          target: _submitKey, title: 'Lưu',
+          description: 'Bấm để lưu danh mục.',
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     final isEdit = widget.existing != null;
@@ -379,10 +435,18 @@ class _CategoryFormSheetState extends State<_CategoryFormSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(isEdit ? 'Sửa danh mục' : 'Thêm danh mục',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(isEdit ? 'Sửa danh mục' : 'Thêm danh mục',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                ),
+                CoachMarkButton(id: 'category_form', steps: _coachSteps),
+              ],
+            ),
             const SizedBox(height: AppSpacing.lg),
             TextField(
+              key: _nameKey,
               controller: _nameController,
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
@@ -394,6 +458,7 @@ class _CategoryFormSheetState extends State<_CategoryFormSheet> {
             const Text('Biểu tượng', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: AppSpacing.sm),
             Wrap(
+              key: _iconKey,
               spacing: 8,
               runSpacing: 8,
               children: kCategoryIcons.entries.map((e) {
@@ -417,6 +482,7 @@ class _CategoryFormSheetState extends State<_CategoryFormSheet> {
             const Text('Màu sắc', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: AppSpacing.sm),
             Wrap(
+              key: _colorKey,
               spacing: 10,
               runSpacing: 10,
               children: kCategoryColors.map((hex) {
@@ -434,6 +500,7 @@ class _CategoryFormSheetState extends State<_CategoryFormSheet> {
             ),
             const SizedBox(height: AppSpacing.lg),
             DropdownButtonFormField<String?>(
+              key: _parentKey,
               initialValue: _parentId,
               decoration: InputDecoration(
                 labelText: 'Danh mục cha (tùy chọn)',
@@ -447,6 +514,7 @@ class _CategoryFormSheetState extends State<_CategoryFormSheet> {
             ),
             const SizedBox(height: 20),
             SizedBox(
+              key: _submitKey,
               width: double.infinity,
               height: 52,
               child: ElevatedButton(

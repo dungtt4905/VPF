@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_colors.dart';
 import '../../shared/widgets/transaction_image.dart';
 import 'package:flutter/material.dart';
+import '../../shared/coach_marks/coach_mark_button.dart';
 import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -35,6 +36,12 @@ class DailyTransactionsScreen extends StatefulWidget {
 
 class _DailyTransactionsScreenState extends State<DailyTransactionsScreen> {
   late DateTime _currentDate;
+
+  // Mục tiêu của coach marks.
+  final GlobalKey _dateBarKey = GlobalKey();
+  final GlobalKey _summaryKey = GlobalKey();
+  final GlobalKey _photosKey = GlobalKey();
+  final GlobalKey _timelineKey = GlobalKey();
 
   // Khi thẻ tổng cuộn khuất (quá ngưỡng này) thì hiện thanh tổng thu gọn ghim ở đầu danh sách.
   static const _collapseOffset = 150.0;
@@ -102,6 +109,25 @@ class _DailyTransactionsScreenState extends State<DailyTransactionsScreen> {
 
   Color _getCategoryColor(String id) => categoryColor(_categoryOf(id)?.color);
 
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          target: _dateBarKey, title: 'Chuyển ngày',
+          description: 'Dùng mũi tên để xem ngày trước hoặc ngày sau.',
+        ),
+        CoachStep(
+          target: _summaryKey, title: 'Tổng kết ngày',
+          description: 'Số giao dịch, tổng chi và tổng thu. Cuộn xuống sẽ có thanh tổng thu gọn ghim ở đầu.',
+        ),
+        CoachStep(
+          target: _photosKey, title: 'Ảnh trong ngày',
+          description: 'Vuốt ngang và chạm vào ảnh để xem toàn màn hình.',
+        ),
+        CoachStep(
+          target: _timelineKey, title: 'Dòng thời gian',
+          description: 'Giao dịch xếp theo buổi. Bấm vào thẻ để sửa, bấm vào ảnh nhỏ để xem ảnh.',
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
@@ -117,7 +143,7 @@ class _DailyTransactionsScreenState extends State<DailyTransactionsScreen> {
         child: Column(
           children: [
             _buildHeader(context),
-            _buildDateBar(),
+            KeyedSubtree(key: _dateBarKey, child: _buildDateBar()),
             Expanded(
               child: BlocBuilder<HomeCubit, HomeState>(
                 builder: (context, state) {
@@ -144,9 +170,12 @@ class _DailyTransactionsScreenState extends State<DailyTransactionsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildDailySummaryCard(formattedDateStr, totalSpent, totalIncome, transactions.length),
+                        KeyedSubtree(
+                          key: _summaryKey,
+                          child: _buildDailySummaryCard(formattedDateStr, totalSpent, totalIncome, transactions.length),
+                        ),
                         const SizedBox(height: AppSpacing.xl),
-                        _buildVisualHighlightsHeader(transactions),
+                        KeyedSubtree(key: _photosKey, child: _buildVisualHighlightsHeader(transactions)),
                         const SizedBox(height: AppSpacing.xl),
                         const Text('Tất cả giao dịch', style: AppText.sectionTitle),
                         const SizedBox(height: AppSpacing.md),
@@ -168,7 +197,7 @@ class _DailyTransactionsScreenState extends State<DailyTransactionsScreen> {
                               ),
                             ),
                           ),
-                        _buildTimeline(transactions),
+                        KeyedSubtree(key: _timelineKey, child: _buildTimeline(transactions)),
                         const SizedBox(height: 20),
                       ],
                     ),
@@ -224,6 +253,10 @@ class _DailyTransactionsScreenState extends State<DailyTransactionsScreen> {
               ),
             ),
           ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: CoachMarkButton(id: 'daily_transactions', steps: _coachSteps),
+          ),
           const Text('Chi tiêu trong ngày', style: AppText.sectionTitle),
         ],
       ),
@@ -247,12 +280,17 @@ class _DailyTransactionsScreenState extends State<DailyTransactionsScreen> {
             icon: const Icon(Icons.chevron_left, color: AppColors.primary),
             onPressed: () => setState(() => _currentDate = _currentDate.subtract(const Duration(days: 1))),
           ),
-          Row(
-            children: [
-              const Icon(Icons.calendar_today_outlined, size: 16, color: AppColors.primary),
-              const SizedBox(width: AppSpacing.sm),
-              Text(dateDisplay, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.black87)),
-            ],
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                children: [
+                  const Icon(Icons.calendar_today_outlined, size: 16, color: AppColors.primary),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(dateDisplay, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.black87)),
+                ],
+              ),
+            ),
           ),
           IconButton(
             icon: const Icon(Icons.chevron_right, color: AppColors.primary),

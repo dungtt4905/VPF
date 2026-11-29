@@ -1,6 +1,7 @@
 import '../../core/theme/app_colors.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../shared/coach_marks/coach_mark_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -26,6 +27,14 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  // Mục tiêu của coach marks.
+  final GlobalKey _avatarKey = GlobalKey();
+  final GlobalKey _categoriesKey = GlobalKey();
+  final GlobalKey _reminderKey = GlobalKey();
+  final GlobalKey _timeKey = GlobalKey();
+  final GlobalKey _exportKey = GlobalKey();
+  final GlobalKey _logoutKey = GlobalKey();
+
   bool _reminderEnabled = false;
   bool _avatarBusy = false;
   TimeOfDay _reminderTime = const TimeOfDay(hour: 21, minute: 0);
@@ -62,6 +71,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          target: _avatarKey, title: 'Ảnh đại diện',
+          description: 'Chạm vào ảnh để chụp mới, chọn từ thư viện hoặc xóa ảnh.',
+        ),
+        CoachStep(
+          target: _categoriesKey, title: 'Quản lý danh mục',
+          description: 'Thêm, sửa, xóa danh mục thu và chi.',
+        ),
+        CoachStep(
+          target: _reminderKey, title: 'Nhắc ghi giao dịch',
+          description: 'Bật để nhận thông báo nhắc ghi chép mỗi ngày.',
+        ),
+        CoachStep(
+          target: _timeKey, title: 'Giờ nhắc',
+          description: 'Chọn giờ bạn muốn được nhắc.',
+        ),
+        CoachStep(
+          target: _exportKey, title: 'Xuất báo cáo PDF',
+          description: 'Chọn khoảng thời gian rồi chia sẻ file báo cáo giao dịch.',
+        ),
+        CoachStep(
+          target: _logoutKey, title: 'Đăng xuất',
+          description: 'Thoát tài khoản. Dữ liệu lưu trên máy này sẽ được xóa.',
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -71,11 +107,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
           child: Column(
             children: [
-              _buildUserInfo(),
+              Stack(
+                children: [
+                  // Giãn hết bề ngang để nút "?" nằm sát lề phải.
+                  SizedBox(width: double.infinity, child: _buildUserInfo()),
+                  Positioned(top: 0, right: 0, child: CoachMarkButton(id: 'profile', steps: _coachSteps)),
+                ],
+              ),
               const SizedBox(height: 28),
               _buildPreferencesSection(),
               const SizedBox(height: AppSpacing.xxl),
-              _buildLogoutButton(),
+              KeyedSubtree(key: _logoutKey, child: _buildLogoutButton()),
               const SizedBox(height: AppSpacing.xl),
             ],
           ),
@@ -158,6 +200,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Column(
       children: [
         Container(
+          key: _avatarKey,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             boxShadow: [
@@ -393,6 +436,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _buildCardContainer(
           children: [
             _buildSettingRow(
+              key: _categoriesKey,
               title: 'Quản lý danh mục',
               onTap: () {
                 Navigator.push(
@@ -404,6 +448,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             _buildDivider(),
             _buildSettingRow(
+              key: _reminderKey,
               title: 'Nhắc ghi giao dịch hằng ngày',
               trailing: Switch.adaptive(
                 value: _reminderEnabled,
@@ -414,6 +459,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             if (_reminderEnabled) ...[
               _buildDivider(),
               _buildSettingRow(
+                key: _timeKey,
                 title: 'Giờ nhắc',
                 onTap: _pickReminderTime,
                 trailing: Text(
@@ -424,6 +470,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
             _buildDivider(),
             _buildSettingRow(
+              key: _exportKey,
               title: 'Xuất dữ liệu (PDF)',
               onTap: _exportPdf,
               trailing: chevron,
@@ -435,11 +482,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildSettingRow({
+    Key? key,
     required String title,
     required Widget trailing,
     VoidCallback? onTap,
   }) {
     return InkWell(
+      key: key,
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: Padding(
@@ -447,14 +496,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: Colors.black87,
+            // Tiêu đề dài thì xuống dòng thay vì đẩy nút bên phải ra ngoài.
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.black87,
+                ),
               ),
             ),
+            const SizedBox(width: AppSpacing.sm),
             trailing,
           ],
         ),

@@ -1,5 +1,6 @@
 import '../../core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import '../../shared/coach_marks/coach_mark_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'cubit/auth_cubit.dart';
@@ -12,6 +13,12 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  // Mục tiêu của coach marks.
+  final GlobalKey _emailKey = GlobalKey();
+  final GlobalKey _passKey = GlobalKey();
+  final GlobalKey _loginKey = GlobalKey();
+  final GlobalKey _registerKey = GlobalKey();
+
   final _emailCtrl = TextEditingController(text: "linh.nguyen@email.com");
   final _passCtrl = TextEditingController();
 
@@ -22,12 +29,33 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          target: _emailKey, title: 'Email',
+          description: 'Nhập email bạn đã đăng ký.',
+        ),
+        CoachStep(
+          target: _passKey, title: 'Mật khẩu',
+          description: 'Nhập mật khẩu của tài khoản.',
+        ),
+        CoachStep(
+          target: _loginKey, title: 'Đăng nhập',
+          description: 'Đăng nhập để quản lý chi tiêu và ngân sách của bạn.',
+        ),
+        CoachStep(
+          target: _registerKey, title: 'Chưa có tài khoản?',
+          description: 'Bấm vào đây để tạo tài khoản mới.',
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Padding(
+        child: Stack(
+          children: [
+            Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -46,6 +74,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: AppSpacing.xxl),
               TextField(
+                key: _emailKey,
                 controller: _emailCtrl,
                 keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(
@@ -56,6 +85,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
               TextField(
+                key: _passKey,
                 controller: _passCtrl,
                 obscureText: true,
                 decoration: InputDecoration(
@@ -66,6 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: AppSpacing.xl),
               BlocConsumer<AuthCubit, AuthState>(
+                key: _loginKey,
                 listener: (context, state) {
                   if (state is AuthError) {
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(state.message), backgroundColor: Colors.red));
@@ -92,11 +123,19 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
               TextButton(
+                key: _registerKey,
                 onPressed: () => context.go('/register'),
                 child: const Text('Don\'t have an account? Register here', style: TextStyle(color: AppColors.primary)),
               ),
             ],
           ),
+        ),
+            Positioned(
+              top: 8,
+              right: 16,
+              child: CoachMarkButton(id: 'login', steps: _coachSteps, explainButton: true),
+            ),
+          ],
         ),
       ),
     );

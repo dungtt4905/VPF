@@ -1,6 +1,7 @@
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import '../../shared/coach_marks/coach_mark_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../core/budget/budget_progress.dart';
@@ -37,6 +38,41 @@ typedef _Status = ({Color color, Color soft, Color text, String label, IconData 
 
 class _BudgetViewState extends State<_BudgetView> {
   static const _warningText = Color(0xFFB26B00);
+  // Mục tiêu của coach marks.
+  final GlobalKey _planKey = GlobalKey();
+  final GlobalKey _addKey = GlobalKey();
+  final GlobalKey _alertKey = GlobalKey();
+  final GlobalKey _totalKey = GlobalKey();
+  final GlobalKey _unassignedKey = GlobalKey();
+  final GlobalKey _listKey = GlobalKey();
+
+
+  List<CoachStep> _coachSteps(List<BudgetData> data) => [
+        CoachStep(
+          target: _planKey, title: 'Lập kế hoạch tháng',
+          description: 'Nhập thu nhập dự kiến rồi chia cho các hũ theo phần trăm hoặc số tiền.',
+        ),
+        CoachStep(
+          target: _addKey, title: 'Thêm hũ',
+          description: 'Tạo hũ mới, đặt hạn mức và chọn các danh mục thuộc hũ.',
+        ),
+        CoachStep(
+          target: _alertKey, title: 'Cần chú ý',
+          description: 'Những hũ đi nhanh, sắp hết hoặc đã vượt được đưa lên đây.',
+        ),
+        CoachStep(
+          target: _totalKey, title: 'Tổng ngân sách',
+          description: 'Đã chi và còn lại của cả tháng. Vạch trên thanh tiến độ là mức nên dùng tính đến hôm nay.',
+        ),
+        CoachStep(
+          target: _unassignedKey, title: 'Chưa vào hũ nào',
+          description: 'Khoản chi của danh mục chưa thuộc hũ nào. Bấm "Xếp vào hũ" để phân loại.',
+        ),
+        if (data.isNotEmpty) CoachStep(
+          target: _listKey, title: 'Các hũ chi tiêu',
+          description: 'Theo dõi từng hũ. Bấm dấu "..." trên thẻ để sửa, xem lịch sử hoặc xóa.',
+        ),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -57,13 +93,15 @@ class _BudgetViewState extends State<_BudgetView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildHeader(context),
+                  _buildHeader(context, data.budgets),
                   const SizedBox(height: AppSpacing.lg),
-                  _buildAlertBanner(data.budgets),
-                  _buildTotalBudgetSection(data),
-                  if (data.unassigned.isNotEmpty) _buildUnassigned(context, data),
+                  // Banner rỗng khi mọi hũ đều ổn, bước hướng dẫn tương ứng tự được bỏ qua.
+                  KeyedSubtree(key: _alertKey, child: _buildAlertBanner(data.budgets)),
+                  KeyedSubtree(key: _totalKey, child: _buildTotalBudgetSection(data)),
+                  if (data.unassigned.isNotEmpty)
+                    KeyedSubtree(key: _unassignedKey, child: _buildUnassigned(context, data)),
                   const SizedBox(height: AppSpacing.xl),
-                  _buildBudgetList(data.budgets),
+                  KeyedSubtree(key: _listKey, child: _buildBudgetList(data.budgets)),
                   const SizedBox(height: AppSpacing.xl),
                 ],
               ),
@@ -182,14 +220,17 @@ class _BudgetViewState extends State<_BudgetView> {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(BuildContext context, List<BudgetData> budgets) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         const Expanded(
           child: Text('Ngân sách', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
         ),
+        CoachMarkButton(id: 'budget', steps: () => _coachSteps(budgets)),
+        const SizedBox(width: AppSpacing.sm),
         GestureDetector(
+          key: _planKey,
           onTap: () => showBudgetPlan(context),
           child: Container(
             padding: const EdgeInsets.all(10),
@@ -199,6 +240,7 @@ class _BudgetViewState extends State<_BudgetView> {
         ),
         const SizedBox(width: AppSpacing.sm),
         GestureDetector(
+          key: _addKey,
           onTap: () => showBudgetForm(context),
           child: Container(
             padding: const EdgeInsets.all(10),
@@ -300,7 +342,10 @@ class _BudgetViewState extends State<_BudgetView> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Tổng ngân sách tháng ${DateTime.now().month}', style: AppText.caption.copyWith(fontSize: 13)),
+              Expanded(
+                child: Text('Tổng ngân sách tháng ${DateTime.now().month}', style: AppText.caption.copyWith(fontSize: 13)),
+              ),
+              const SizedBox(width: AppSpacing.sm),
               if (total > 0) _statusChip(s),
             ],
           ),

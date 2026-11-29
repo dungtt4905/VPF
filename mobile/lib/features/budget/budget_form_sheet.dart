@@ -1,6 +1,7 @@
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
+import '../../shared/coach_marks/coach_mark_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/currency/amount_input_formatter.dart';
 import '../../core/currency/currency_format.dart';
@@ -56,6 +57,14 @@ class _JarForm extends StatefulWidget {
 
 class _JarFormState extends State<_JarForm> {
   static const _green = AppColors.primary;
+
+  // Mục tiêu của coach marks.
+  final GlobalKey _nameKey = GlobalKey();
+  final GlobalKey _amountKey = GlobalKey();
+  final GlobalKey _categoriesKey = GlobalKey();
+  final GlobalKey _thresholdKey = GlobalKey();
+  final GlobalKey _rolloverKey = GlobalKey();
+  final GlobalKey _submitKey = GlobalKey();
 
   late final TextEditingController _nameCtrl;
   late final TextEditingController _amountCtrl;
@@ -199,6 +208,33 @@ class _JarFormState extends State<_JarForm> {
     nav.pop();
   }
 
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          target: _nameKey, title: 'Tên hũ',
+          description: 'Ví dụ: Ăn uống, Tiền nhà.',
+        ),
+        CoachStep(
+          target: _amountKey, title: 'Hạn mức',
+          description: 'Số tiền tối đa muốn chi cho hũ này mỗi tháng.',
+        ),
+        if (!_isTotal) CoachStep(
+          target: _categoriesKey, title: 'Danh mục trong hũ',
+          description: 'Khoản chi thuộc các danh mục được chọn sẽ tính vào hũ. Không chọn gì thì đây là khoản cố định, chỉ đánh dấu đã trả hay chưa.',
+        ),
+        CoachStep(
+          target: _thresholdKey, title: 'Ngưỡng cảnh báo',
+          description: 'Báo khi bạn dùng đến mức phần trăm này.',
+        ),
+        CoachStep(
+          target: _rolloverKey, title: 'Chuyển số dư',
+          description: 'Tiền dư cộng vào kỳ sau, khoản vượt bị trừ bớt.',
+        ),
+        CoachStep(
+          target: _submitKey, title: 'Lưu hũ',
+          description: 'Bấm để tạo hoặc lưu thay đổi.',
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     final currency = CurrencyFormat.vnd;
@@ -218,9 +254,19 @@ class _JarFormState extends State<_JarForm> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-              Text(isEdit ? 'Sửa hũ' : 'Hũ mới', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(isEdit ? 'Sửa hũ' : 'Hũ mới',
+                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                  ),
+                  CoachMarkButton(id: 'budget_form', steps: _coachSteps),
+                ],
+              ),
               const SizedBox(height: AppSpacing.lg),
-              TextField(
+              KeyedSubtree(
+                key: _nameKey,
+                child: TextField(
                 controller: _nameCtrl,
                 focusNode: _nameFocus,
                 textCapitalization: TextCapitalization.sentences,
@@ -232,9 +278,10 @@ class _JarFormState extends State<_JarForm> {
                 onChanged: (_) {
                   if (_nameError != null) setState(() => _nameError = null);
                 },
-              ),
+              )),
               const SizedBox(height: AppSpacing.lg),
               TextField(
+                key: _amountKey,
                 controller: _amountCtrl,
                 keyboardType: TextInputType.number,
                 inputFormatters: const [AmountInputFormatter()],
@@ -258,7 +305,7 @@ class _JarFormState extends State<_JarForm> {
                 ),
               if (!_isTotal) ...[
                 const SizedBox(height: AppSpacing.sm),
-                const Text('Danh mục trong hũ', style: TextStyle(fontWeight: FontWeight.w700)),
+                Text('Danh mục trong hũ', key: _categoriesKey, style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: AppSpacing.xs),
               ],
                 ],
@@ -274,7 +321,8 @@ class _JarFormState extends State<_JarForm> {
                 children: [
               if (!_commitment) ...[
                 const SizedBox(height: AppSpacing.lg),
-                Text('Cảnh báo khi dùng ${_threshold.round()}%', style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text('Cảnh báo khi dùng ${_threshold.round()}%',
+                    key: _thresholdKey, style: const TextStyle(fontWeight: FontWeight.w600)),
                 Slider(
                   value: _threshold,
                   min: 50,
@@ -285,6 +333,7 @@ class _JarFormState extends State<_JarForm> {
                   onChanged: (v) => setState(() => _threshold = v),
                 ),
                 SwitchListTile.adaptive(
+                  key: _rolloverKey,
                   contentPadding: EdgeInsets.zero,
                   activeTrackColor: _green,
                   title: const Text('Chuyển số dư sang kỳ sau', style: TextStyle(fontWeight: FontWeight.w600)),
@@ -295,6 +344,7 @@ class _JarFormState extends State<_JarForm> {
               ],
               const SizedBox(height: AppSpacing.sm),
               SizedBox(
+                key: _submitKey,
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: _submit,

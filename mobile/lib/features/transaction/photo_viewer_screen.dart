@@ -1,5 +1,6 @@
 import '../../core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import '../../shared/coach_marks/coach_mark_button.dart';
 import 'package:intl/intl.dart';
 import '../../core/repositories/category_repository.dart';
 import '../../core/theme/app_theme.dart';
@@ -63,6 +64,11 @@ class PhotoViewerScreen extends StatefulWidget {
 }
 
 class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
+  // Mục tiêu của coach marks.
+  final GlobalKey _closeKey = GlobalKey();
+  final GlobalKey _editKey = GlobalKey();
+  final GlobalKey _infoKey = GlobalKey();
+
   late final PageController _controller;
   late int _index;
   bool _chromeVisible = true;
@@ -107,6 +113,25 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
     // Giao dịch có thể đã đổi/xóa: đóng viewer để danh sách phía sau hiện dữ liệu mới.
     if (mounted) Navigator.of(context).pop();
   }
+
+  List<CoachStep> _coachSteps() => [
+        CoachStep(
+          title: 'Xem ảnh',
+          description: 'Vuốt ngang để chuyển ảnh. Chụm hoặc chạm đúp để phóng to. Chạm một lần để ẩn hay hiện thông tin.',
+        ),
+        CoachStep(
+          target: _infoKey, title: 'Thông tin giao dịch',
+          description: 'Danh mục, số tiền, ghi chú và thời gian của ảnh đang xem.',
+        ),
+        CoachStep(
+          target: _editKey, title: 'Sửa giao dịch',
+          description: 'Mở màn sửa giao dịch của ảnh này.',
+        ),
+        CoachStep(
+          target: _closeKey, title: 'Đóng',
+          description: 'Bấm vào đây hoặc vuốt ảnh lên, xuống để quay lại.',
+        ),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -176,7 +201,10 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               children: [
-                _roundButton(Icons.close, 'Đóng', () => Navigator.of(context).pop()),
+                KeyedSubtree(
+                  key: _closeKey,
+                  child: _roundButton(Icons.close, 'Đóng', () => Navigator.of(context).pop()),
+                ),
                 const Spacer(),
                 if (widget.items.length > 1)
                   Container(
@@ -189,7 +217,17 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
                   ),
                 const Spacer(),
-                _roundButton(Icons.edit_outlined, 'Sửa giao dịch', () => _edit(tx)),
+                CoachMarkButton(
+                  id: 'photo_viewer',
+                  steps: _coachSteps,
+                  color: Colors.white,
+                  background: Colors.white.withValues(alpha: 0.16),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                KeyedSubtree(
+                  key: _editKey,
+                  child: _roundButton(Icons.edit_outlined, 'Sửa giao dịch', () => _edit(tx)),
+                ),
               ],
             ),
           ),
@@ -235,6 +273,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 40, 20, 16),
             child: Column(
+              key: _infoKey,
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
