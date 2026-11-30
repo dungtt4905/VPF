@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import '../services/secure_storage_service.dart';
 
 class DioClient {
@@ -24,13 +25,20 @@ class DioClient {
   // Nhiều request cùng gặp 401 chỉ gọi refresh một lần, các request còn lại chờ kết quả đó.
   Future<bool>? _refreshing;
 
-  DioClient(this._secureStorage) : dio = Dio(
+  /// true khi server từ chối refresh token: người dùng phải đăng nhập lại. Router lắng nghe giá trị này.
+  final ValueNotifier<bool> sessionExpired = ValueNotifier(false);
+
+  DioClient(this._secureStorage, {HttpClientAdapter? adapter}) : dio = Dio(
     BaseOptions(
       baseUrl: _baseUrl,
       connectTimeout: _timeout,
       receiveTimeout: _timeout,
     ),
   ) {
+    if (adapter != null) {
+      dio.httpClientAdapter = adapter;
+      _refreshDio.httpClientAdapter = adapter;
+    }
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
@@ -70,8 +78,9 @@ class DioClient {
   static bool _isAuthPath(String path) =>
       path.contains('/auth/login') || path.contains('/auth/register') || path.contains('/auth/refresh');
 
-  /// Đổi refresh token lấy cặp token mới. Trả về false nếu không làm mới được
-  /// (hết hạn, mất mạng...) — token cũ được giữ nguyên, người dùng sẽ cần đăng nhập lại.
+  /// Đổi refresh token lấy cặp token mới. Trả về false nếu không làm mới được.
+  /// Server từ chối (401): xóa token và bật [sessionExpired]; dữ liệu ở máy được giữ nguyên.
+  /// Lỗi khác (mất mạng, server lỗi): giữ token để thử lại sau.
   Future<bool> _refreshTokens() async {
     try {
       final refreshToken = await _secureStorage.getRefreshToken();
@@ -87,6 +96,12 @@ class DioClient {
         name: data['name'] as String?,
       );
       return true;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 401) {
+        await _secureStorage.clearTokens();
+        sessionExpired.value = true;
+      }
+      return false;
     } catch (_) {
       return false;
     }

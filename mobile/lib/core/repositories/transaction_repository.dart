@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:isar/isar.dart';
 import '../../models/transaction_model.dart';
 import '../services/cloud_image_service.dart';
@@ -60,16 +61,7 @@ class TransactionRepository {
     if (_uploading) return;
     _uploading = true;
     try {
-      final pending = await isar.transactionModels
-          .filter()
-          .deletedAtIsNull()
-          .and()
-          .localImagePathIsNotNull()
-          .and()
-          .cloudImageUrlIsNull()
-          .findAll();
-
-      for (final t in pending) {
+      for (final t in await _pendingImages()) {
         final uploaded = await _cloudImages.upload(t.localImagePath!);
         if (uploaded == null) continue;
 
@@ -84,6 +76,19 @@ class TransactionRepository {
       _uploading = false;
     }
   }
+
+  /// Còn ảnh nào có thể upload không (file vẫn còn trên máy). Dùng để quyết định có cần thử lại.
+  Future<bool> hasPendingImages() async =>
+      (await _pendingImages()).any((t) => File(t.localImagePath!).existsSync());
+
+  Future<List<TransactionModel>> _pendingImages() => isar.transactionModels
+      .filter()
+      .deletedAtIsNull()
+      .and()
+      .localImagePathIsNotNull()
+      .and()
+      .cloudImageUrlIsNull()
+      .findAll();
 
   Future<TransactionModel?> getById(int id) => isar.transactionModels.get(id);
 

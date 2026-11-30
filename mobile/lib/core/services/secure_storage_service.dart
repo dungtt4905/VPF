@@ -62,6 +62,12 @@ class SecureStorageService {
   Future<String?> getLastSyncedAt() async => await _storage.read(key: _lastSyncedAtKey);
   Future<void> saveLastSyncedAt(String value) async => await _storage.write(key: _lastSyncedAtKey, value: value);
 
+  /// Hết phiên đăng nhập: chỉ bỏ token. Giữ user_id để lần đăng nhập sau biết dữ liệu ở máy là của ai.
+  Future<void> clearTokens() async {
+    await _storage.delete(key: _accessTokenKey);
+    await _storage.delete(key: _refreshTokenKey);
+  }
+
   Future<void> clearAll() async {
     await _storage.deleteAll();
   }

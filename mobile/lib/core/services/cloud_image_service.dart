@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import '../network/dio_client.dart';
 
 class UploadedImage {
@@ -49,7 +50,8 @@ class CloudImageService {
       );
 
       return UploadedImage(url: data['publicUrl'] as String, key: data['key'] as String);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Upload ảnh thất bại: $e');
       return null;
     }
   }

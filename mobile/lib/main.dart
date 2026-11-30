@@ -56,7 +56,9 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
-        BlocProvider(create: (_) => AuthCubit(getIt(), getIt())..checkAuthStatus()),
+        // lazy: false: khi đã đăng nhập, app vào thẳng màn chính và không màn nào đọc AuthCubit,
+        // nên phải tạo ngay để tự động đồng bộ được bật.
+        BlocProvider(lazy: false, create: (_) => AuthCubit(getIt(), getIt())..checkAuthStatus()),
       ],
       child: MaterialApp.router(
         title: 'VPF',

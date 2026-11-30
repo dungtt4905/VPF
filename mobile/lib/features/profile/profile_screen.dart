@@ -515,14 +515,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  /// Đăng xuất sẽ xóa dữ liệu ở máy nên luôn hỏi lại, cảnh báo rõ nếu còn dữ liệu chưa đồng bộ.
+  Future<void> _confirmLogout() async {
+    final unsynced = await getIt<AuthRepository>().hasUnsyncedData();
+    if (!mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(unsynced ? 'Còn dữ liệu chưa đồng bộ' : 'Đăng xuất?'),
+        content: Text(unsynced
+            ? 'Đăng xuất bây giờ sẽ xóa vĩnh viễn những dữ liệu chưa được đưa lên server. '
+                'Hãy kết nối server và chờ đồng bộ xong.'
+            : 'Dữ liệu trên máy sẽ được xóa. Bạn có thể đăng nhập lại để tải về.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Hủy')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.expense),
+            child: Text(unsynced ? 'Xóa và đăng xuất' : 'Đăng xuất'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    context.read<AuthCubit>().logout();
+    context.go('/login');
+  }
+
   Widget _buildLogoutButton() {
     return SizedBox(
       width: double.infinity,
       child: TextButton.icon(
-        onPressed: () {
-          context.read<AuthCubit>().logout();
-          context.go('/login');
-        },
+        onPressed: _confirmLogout,
         style: TextButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 14),
           foregroundColor: AppColors.expense,

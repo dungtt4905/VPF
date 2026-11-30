@@ -10,6 +10,16 @@ import '../../models/budget_jar_model.dart';
 import '../../models/budget_category_model.dart';
 import '../../models/category_model.dart';
 
+/// Chặn đăng nhập tài khoản khác khi máy còn dữ liệu chưa đồng bộ.
+class UnsyncedDataException implements Exception {
+  final String? email; // tài khoản đang giữ dữ liệu
+  const UnsyncedDataException(this.email);
+
+  @override
+  String toString() => 'Máy còn dữ liệu chưa đồng bộ của ${email ?? 'tài khoản trước'}. '
+      'Hãy đăng nhập lại tài khoản đó để đồng bộ trước.';
+}
+
 class AuthRepository {
   final DioClient _dioClient;
   final SecureStorageService _storage;
@@ -26,6 +36,7 @@ class AuthRepository {
       );
       
       final data = response.data;
+      await _prepareFor(data['userId'] as String);
       await _storage.saveTokens(
         accessToken: data['accessToken'],
         refreshToken: data['refreshToken'],
@@ -33,7 +44,10 @@ class AuthRepository {
         email: data['email'],
         name: data['name'],
       );
+      _dioClient.sessionExpired.value = false;
       await _avatar.setFromRemote(data['avatarUrl'] as String?);
+    } on UnsyncedDataException {
+      rethrow;
     } catch (e) {
       if (e is DioException) {
         debugPrint('--- LOGIN ERROR ---');
@@ -56,6 +70,7 @@ class AuthRepository {
       );
       
       final data = response.data;
+      await _prepareFor(data['userId'] as String);
       await _storage.saveTokens(
         accessToken: data['accessToken'],
         refreshToken: data['refreshToken'],
@@ -63,7 +78,10 @@ class AuthRepository {
         email: data['email'],
         name: data['name'],
       );
+      _dioClient.sessionExpired.value = false;
       await _avatar.setFromRemote(data['avatarUrl'] as String?);
+    } on UnsyncedDataException {
+      rethrow;
     } catch (e) {
       if (e is DioException) {
         debugPrint('--- REGISTER ERROR ---');
@@ -76,6 +94,36 @@ class AuthRepository {
       }
       throw Exception('Đã xảy ra lỗi không mong muốn');
     }
+  }
+
+  /// Dữ liệu còn ở máy (giữ lại khi hết phiên) thuộc tài khoản khác: không đẩy nhầm sang tài khoản mới,
+  /// và chỉ xóa khi mọi thứ đã được đồng bộ.
+  Future<void> _prepareFor(String userId) async {
+    final previous = await _storage.getUserId();
+    if (previous == null || previous == userId) return;
+    if (await hasUnsyncedData()) throw UnsyncedDataException(await _storage.getEmail());
+    await logout();
+  }
+
+  /// Còn dữ liệu người dùng tạo mà server/cloud chưa có. Bỏ qua danh mục mặc định và
+  /// kế hoạch tháng vì app tự tạo ra.
+  Future<bool> hasUnsyncedData() async {
+    if (_avatar.hasPending) return true;
+    final counts = await Future.wait([
+      _isar.transactionModels.filter().isSyncedEqualTo(false).count(),
+      _isar.transactionModels
+          .filter()
+          .deletedAtIsNull()
+          .and()
+          .localImagePathIsNotNull()
+          .and()
+          .cloudImageUrlIsNull()
+          .count(),
+      _isar.categoryModels.filter().isPredefinedEqualTo(false).and().isSyncedEqualTo(false).count(),
+      _isar.budgetJarModels.filter().isSyncedEqualTo(false).count(),
+      _isar.budgetCategoryModels.filter().isSyncedEqualTo(false).count(),
+    ]);
+    return counts.any((c) => c > 0);
   }
 
   static String _message(DioException e, String fallback) {
@@ -111,6 +159,12 @@ class AuthRepository {
     } catch (e) {
       debugPrint('refreshProfile failed: $e');
     }
+  }
+
+  /// Email của phiên đã hết hạn (null nếu không phải trường hợp hết phiên).
+  Future<String?> expiredSessionEmail() async {
+    if (await isLoggedIn() || await _storage.getUserId() == null) return null;
+    return _storage.getEmail();
   }
 
   Future<bool> isLoggedIn() async {

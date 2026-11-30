@@ -31,14 +31,14 @@ class SyncService {
 
   SyncService(this._isar, this._api, this._storage, this._transactions, this._avatar, this._plans);
 
-  /// Tự động đồng bộ (sau 3s) mỗi khi dữ liệu local thay đổi và còn bản ghi chưa sync.
+  /// Tự động đồng bộ (sau 3s) mỗi khi dữ liệu local thay đổi và còn việc chưa đồng bộ.
   void startAutoSync() {
     if (_started) return;
     _started = true;
     void onChange(void _) {
       _debounce?.cancel();
       _debounce = Timer(const Duration(seconds: 3), () async {
-        if (await _hasUnsynced()) await syncNow();
+        if (await _hasPendingWork()) await syncNow();
       });
     }
 
@@ -49,9 +49,9 @@ class SyncService {
       _wasOffline = offline;
     });
 
-    // Dự phòng: có sóng nhưng chưa ra được internet -> thử lại định kỳ khi còn dữ liệu chưa sync.
+    // Dự phòng: mạng/server/kho ảnh lỗi -> thử lại định kỳ khi còn việc chưa đồng bộ.
     Timer.periodic(const Duration(minutes: 2), (_) async {
-      if (await _hasUnsynced()) await syncNow();
+      if (await _hasPendingWork()) await syncNow();
     });
 
     _isar.transactionModels.watchLazy().listen(onChange);
@@ -83,6 +83,10 @@ class SyncService {
       _syncing = false;
     }
   }
+
+  /// Bản ghi chưa push, hoặc ảnh chưa upload (bản ghi có thể đã push xong trong khi ảnh upload lỗi).
+  Future<bool> _hasPendingWork() async =>
+      await _hasUnsynced() || _avatar.hasPending || await _transactions.hasPendingImages();
 
   Future<bool> _hasUnsynced() async {
     return await _isar.transactionModels.filter().isSyncedEqualTo(false).count() > 0 ||

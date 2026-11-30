@@ -4,9 +4,12 @@ import '../features/auth/register_screen.dart';
 import '../features/main/main_layout.dart';
 import '../core/di/injection.dart';
 import '../core/repositories/auth_repository.dart';
+import '../core/network/dio_client.dart';
 
 final appRouter = GoRouter(
   initialLocation: '/login',
+  // Hết phiên đăng nhập giữa chừng -> chạy lại redirect để về màn đăng nhập.
+  refreshListenable: getIt<DioClient>().sessionExpired,
   redirect: (context, state) async {
     final authRepo = getIt<AuthRepository>();
     final isLoggedIn = await authRepo.isLoggedIn();

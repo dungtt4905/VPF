@@ -4,6 +4,8 @@ import '../../shared/coach_marks/coach_mark_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'cubit/auth_cubit.dart';
+import '../../core/di/injection.dart';
+import '../../core/repositories/auth_repository.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -21,6 +23,24 @@ class _LoginScreenState extends State<LoginScreen> {
 
   final _emailCtrl = TextEditingController(text: "linh.nguyen@email.com");
   final _passCtrl = TextEditingController();
+
+  /// Khác null khi người dùng bị đưa về đây vì hết phiên đăng nhập.
+  String? _expiredEmail;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadExpiredSession();
+  }
+
+  Future<void> _loadExpiredSession() async {
+    final email = await getIt<AuthRepository>().expiredSessionEmail();
+    if (email == null || !mounted) return;
+    setState(() {
+      _expiredEmail = email;
+      _emailCtrl.text = email;
+    });
+  }
 
   @override
   void dispose() {
@@ -55,7 +75,9 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Stack(
           children: [
-            Padding(
+            Center(
+          // Cuộn được để không tràn màn hình khi bàn phím mở.
+          child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -72,6 +94,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
                 textAlign: TextAlign.center,
               ),
+              if (_expiredEmail != null) ...[
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  'Phiên đăng nhập đã hết hạn. Đăng nhập lại bằng $_expiredEmail để đồng bộ dữ liệu trên máy. '
+                  'Chỉ đổi được tài khoản sau khi dữ liệu này đã đồng bộ.',
+                  style: TextStyle(fontSize: 13, color: Colors.orange.shade900),
+                  textAlign: TextAlign.center,
+                ),
+              ],
               const SizedBox(height: AppSpacing.xxl),
               TextField(
                 key: _emailKey,
@@ -129,6 +160,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ],
           ),
+        ),
         ),
             Positioned(
               top: 8,
