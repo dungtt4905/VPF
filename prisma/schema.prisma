@@ -31,7 +31,6 @@ model User {
   authProvider AuthProvider @default(LOCAL)
   name         String?
   avatarUrl    String?
-  pinHash      String?
 
   categories   Category[]
   transactions Transaction[]
