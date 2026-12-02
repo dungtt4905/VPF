@@ -12,8 +12,13 @@ try {
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // Bật CORS cho mobile và web
-  app.enableCors();
+  // Server chạy sau proxy của Render: lấy IP thật của client để giới hạn tần suất đúng
+  app.getHttpAdapter().getInstance().set("trust proxy", 1);
+
+  // App mobile không gửi header Origin nên không bị CORS chặn. Chỉ mở cho web origin khai báo trong CORS_ORIGINS
+  // (phân tách bằng dấu phẩy); không khai báo thì không cho trình duyệt nào gọi cross-origin.
+  const corsOrigins = (process.env.CORS_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean);
+  app.enableCors({ origin: corsOrigins });
 
   // Bật Validate DTO
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));

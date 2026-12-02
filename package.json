@@ -16,6 +16,7 @@
     "@nestjs/core": "^11.1.17",
     "@nestjs/jwt": "^12.0.5",
     "@nestjs/platform-express": "^11.1.17",
+    "@nestjs/throttler": "^6.8.0",
     "@prisma/client": "^6.5.0",
     "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",

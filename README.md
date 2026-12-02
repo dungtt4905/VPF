@@ -1,36 +1,33 @@
-# vpf
+# VPF
 
-A minimal nest app with Prisma 8 and Prisma Composer.
+Ứng dụng quản lý chi tiêu cá nhân, offline-first.
 
-## Run locally
+- `mobile/`: app Flutter (Isar làm DB cục bộ, flutter_bloc, go_router, dio). Xem `mobile/README.md`.
+- `src/`: backend NestJS 11 + Prisma 6 + PostgreSQL (module `auth`, `sync`, `storage`, `analytics`).
+- Ảnh giao dịch lưu trên Supabase Storage (S3 API) qua presigned URL.
 
-```bash
-npm run dev:composer
-```
-
-This builds the app and starts it with Composer. PostgreSQL projects get a local Prisma Postgres database and apply the contract automatically.
-
-## Deploy
+## Chạy backend
 
 ```bash
-npm run deploy
+cp .env.example .env      # điền DATABASE_URL, JWT_SECRET, JWT_REFRESH_SECRET, S3_*
+npx prisma generate
+npx prisma db push        # áp schema lên PostgreSQL (>= 15)
+npm run build
+npm start                 # http://0.0.0.0:3000
 ```
 
-The deploy script builds the framework output, provisions Prisma Postgres when selected, applies migrations, and deploys the app to Prisma Compute.
-
-The starter users are inserted idempotently from `src/prisma/seed.ts` on the first database query through the Composer service binding.
-
-
-## Prisma
-
-- Contract: `src/prisma/contract.prisma`
-- Prisma and Composer config: `prisma.config.ts`
-- Composer app: `module.ts` and `service.ts`
-
-After changing the contract, run:
+## Chạy app mobile
 
 ```bash
-npm run contract:emit
+cd mobile
+flutter pub get
+flutter run --dart-define=API_BASE_URL=https://<service>.onrender.com
 ```
 
-To use the framework's development server directly, run `npm run dev`. This direct mode requires `DATABASE_URL`.
+Không truyền `API_BASE_URL` thì app gọi `http://127.0.0.1:3000` (máy thật cần `adb reverse tcp:3000 tcp:3000`).
+
+## Bảo mật
+
+- Access token 15 phút, refresh token 7 ngày, hai secret riêng.
+- `login`/`register` giới hạn 10 request/phút/IP, các route auth khác 60/phút.
+- CORS mặc định đóng; khai báo `CORS_ORIGINS` nếu cần gọi từ web.

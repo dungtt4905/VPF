@@ -5,7 +5,7 @@ export class AppController {
   @Get()
   getRoot() {
     return {
-      message: "hello from create-prisma + nest",
+      status: "ok",
     };
   }
 }
