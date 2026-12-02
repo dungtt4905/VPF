@@ -221,7 +221,6 @@ class BudgetCubit extends Cubit<BudgetState> {
     required bool isTotal,
     required Set<String> categoryIds,
   }) async {
-    final isNew = editing == null;
     await _planRepo.saveJar(
       jarSyncId: editing?.syncId,
       name: name,

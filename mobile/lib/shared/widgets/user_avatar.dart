@@ -22,7 +22,7 @@ class UserAvatar extends StatelessWidget {
         Widget? image;
         final local = service.localPath;
         if (local != null && File(local).existsSync()) {
-          image = Image.file(File(local), width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback);
+          image = Image.file(File(local), width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback);
         } else if (service.url != null) {
           image = Image.network(
             service.url!,
@@ -31,7 +31,7 @@ class UserAvatar extends StatelessWidget {
             fit: BoxFit.cover,
             // Lúc đang tải hoặc lỗi mạng thì hiện biểu tượng mặc định thay vì ô trống.
             loadingBuilder: (_, child, progress) => progress == null ? child : fallback,
-            errorBuilder: (_, __, ___) => fallback,
+            errorBuilder: (_, _, _) => fallback,
           );
         }
 

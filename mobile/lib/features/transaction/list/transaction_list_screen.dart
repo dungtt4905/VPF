@@ -521,7 +521,7 @@ class _ViewState extends State<_View> {
       image = SafeFileImage(path: t.localThumbnailPath, fallbackPath: t.localImagePath, cacheWidth: 150, fit: BoxFit.cover);
     } else if (t.cloudImageUrl != null) {
       image = Image.network(t.cloudImageUrl!,
-          fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SafeFileImage(path: null));
+          fit: BoxFit.cover, errorBuilder: (_, _, _) => const SafeFileImage(path: null));
     }
     return Container(
       width: 40,

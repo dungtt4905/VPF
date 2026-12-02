@@ -445,7 +445,7 @@ class _EditTransactionViewState extends State<_EditTransactionView> {
       image = SafeFileImage(path: localPath);
     } else if (_imageUrl != null) {
       image = Image.network(_imageUrl!, fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => const SafeFileImage(path: null));
+          errorBuilder: (_, _, _) => const SafeFileImage(path: null));
     }
 
     return Container(

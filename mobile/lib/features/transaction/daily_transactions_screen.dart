@@ -333,7 +333,7 @@ class _DailyTransactionsScreenState extends State<DailyTransactionsScreen> {
               } else if (tx.localImagePath != null) {
                 imageWidget = SafeFileImage(path: tx.localImagePath, cacheWidth: 250, fit: BoxFit.cover);
               } else if (tx.cloudImageUrl != null) {
-                imageWidget = Image.network(tx.cloudImageUrl!, errorBuilder: (_, __, ___) => const SafeFileImage(path: null), fit: BoxFit.cover);
+                imageWidget = Image.network(tx.cloudImageUrl!, errorBuilder: (_, _, _) => const SafeFileImage(path: null), fit: BoxFit.cover);
               }
 
               return GestureDetector(
@@ -456,7 +456,7 @@ class _DailyTransactionsScreenState extends State<DailyTransactionsScreen> {
     } else if (item.localImagePath != null) {
       imageWidget = SafeFileImage(path: item.localImagePath, cacheWidth: 150, fit: BoxFit.cover);
     } else if (item.cloudImageUrl != null) {
-      imageWidget = Image.network(item.cloudImageUrl!, errorBuilder: (_, __, ___) => const SafeFileImage(path: null), fit: BoxFit.cover);
+      imageWidget = Image.network(item.cloudImageUrl!, errorBuilder: (_, _, _) => const SafeFileImage(path: null), fit: BoxFit.cover);
     }
 
     return InkWell(

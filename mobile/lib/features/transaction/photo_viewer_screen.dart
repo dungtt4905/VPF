@@ -34,13 +34,13 @@ Future<void> openPhotoViewer(
       barrierColor: Colors.black,
       transitionDuration: const Duration(milliseconds: 280),
       reverseTransitionDuration: const Duration(milliseconds: 220),
-      pageBuilder: (_, __, ___) => PhotoViewerScreen(
+      pageBuilder: (_, _, _) => PhotoViewerScreen(
         items: items,
         initialIndex: initialIndex.clamp(0, items.length - 1),
         categories: categories,
         heroPrefix: heroPrefix,
       ),
-      transitionsBuilder: (_, anim, __, child) => FadeTransition(opacity: anim, child: child),
+      transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
     ),
   );
 }
@@ -394,7 +394,7 @@ class _ZoomablePhotoState extends State<_ZoomablePhoto> {
       image = Image.network(
         tx.cloudImageUrl!,
         fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => const SafeFileImage(path: null),
+        errorBuilder: (_, _, _) => const SafeFileImage(path: null),
       );
     } else {
       image = const SafeFileImage(path: null);

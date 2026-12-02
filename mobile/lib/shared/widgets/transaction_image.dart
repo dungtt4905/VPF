@@ -44,7 +44,7 @@ class SafeFileImage extends StatelessWidget {
       width: width,
       height: height,
       cacheWidth: cacheWidth,
-      errorBuilder: (_, __, ___) => _placeholder(),
+      errorBuilder: (_, _, _) => _placeholder(),
     );
   }
 

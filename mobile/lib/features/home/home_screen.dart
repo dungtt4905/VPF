@@ -372,7 +372,7 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                 fit: BoxFit.cover,
               )
             : Image.network(tx.cloudImageUrl!,
-                fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SafeFileImage(path: null)),
+                fit: BoxFit.cover, errorBuilder: (_, _, _) => const SafeFileImage(path: null)),
       );
     }
 
@@ -456,8 +456,11 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
     final rightColumnData = <TransactionModel>[];
 
     for (int i = 0; i < txWithPhotos.length; i++) {
-      if (i % 2 == 0) leftColumnData.add(txWithPhotos[i]);
-      else rightColumnData.add(txWithPhotos[i]);
+      if (i % 2 == 0) {
+        leftColumnData.add(txWithPhotos[i]);
+      } else {
+        rightColumnData.add(txWithPhotos[i]);
+      }
     }
 
     return Row(
@@ -479,7 +482,7 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
     } else if (tx.localImagePath != null) {
       imageWidget = SafeFileImage(path: tx.localImagePath, cacheWidth: 300, fit: BoxFit.cover);
     } else if (tx.cloudImageUrl != null) {
-      imageWidget = Image.network(tx.cloudImageUrl!, errorBuilder: (_, __, ___) => const SafeFileImage(path: null), fit: BoxFit.cover);
+      imageWidget = Image.network(tx.cloudImageUrl!, errorBuilder: (_, _, _) => const SafeFileImage(path: null), fit: BoxFit.cover);
     }
 
     return GestureDetector(
@@ -541,7 +544,7 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
           } else if (tx.localImagePath != null) {
             imageWidget = SafeFileImage(path: tx.localImagePath, cacheWidth: 300, fit: BoxFit.cover);
           } else if (tx.cloudImageUrl != null) {
-            imageWidget = Image.network(tx.cloudImageUrl!, errorBuilder: (_, __, ___) => const SafeFileImage(path: null), fit: BoxFit.cover);
+            imageWidget = Image.network(tx.cloudImageUrl!, errorBuilder: (_, _, _) => const SafeFileImage(path: null), fit: BoxFit.cover);
           }
 
           return GestureDetector(

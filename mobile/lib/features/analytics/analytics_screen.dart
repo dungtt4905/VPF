@@ -525,7 +525,7 @@ class _AnalyticsViewState extends State<_AnalyticsView> {
     } else if (item.cloudImageUrl != null) {
       thumb = Image.network(
         item.cloudImageUrl!,
-        errorBuilder: (_, __, ___) => const SafeFileImage(path: null),
+        errorBuilder: (_, _, _) => const SafeFileImage(path: null),
         width: 56,
         height: 56,
         fit: BoxFit.cover,
