@@ -1,17 +1,9 @@
 import 'package:flutter_image_compress/flutter_image_compress.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 class ImageStorageService {
-  final ImagePicker _picker = ImagePicker();
   final Uuid _uuid = const Uuid();
-
-  Future<(String localImagePath, String localThumbnailPath)?> pickAndProcessImage(ImageSource source) async {
-    final pickedFile = await _picker.pickImage(source: source);
-    if (pickedFile == null) return null;
-    return processImageFile(pickedFile.path);
-  }
 
   /// Nén ảnh đại diện (tối đa ~512px) và lưu vào thư mục của app. Trả về đường dẫn file, hoặc null nếu lỗi.
   Future<String?> processAvatar(String filePath) async {

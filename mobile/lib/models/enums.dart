@@ -6,9 +6,3 @@ enum TransactionType {
 enum BudgetPeriod {
   monthly
 }
-
-enum AuthProvider {
-  local,
-  google,
-  phone
-}

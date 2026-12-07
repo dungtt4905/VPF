@@ -19,19 +19,6 @@ class TransactionRepository {
         .watch(fireImmediately: true);
   }
 
-  Stream<List<TransactionModel>> watchTransactionsByMonth(DateTime date) {
-    final startOfMonth = DateTime(date.year, date.month, 1);
-    final endOfMonth = DateTime(date.year, date.month + 1, 0, 23, 59, 59);
-
-    return isar.transactionModels
-        .filter()
-        .deletedAtIsNull()
-        .and()
-        .transactionAtBetween(startOfMonth, endOfMonth)
-        .sortByTransactionAtDesc()
-        .watch(fireImmediately: true);
-  }
-
   Future<List<TransactionModel>> getAll() => isar.transactionModels.filter().deletedAtIsNull().findAll();
 
   Future<void> saveTransaction(TransactionModel transaction) async {
