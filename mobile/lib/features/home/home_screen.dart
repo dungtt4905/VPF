@@ -178,15 +178,13 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
             final totalIncome = currentMonthTx.where((t) => t.type == TransactionType.income).fold(0.0, (sum, t) => sum + t.amount);
             final avgPerDay = currentMonthTx.isNotEmpty ? (totalExpense / DateTime(_focusedDay.year, _focusedDay.month + 1, 0).day) : 0.0;
 
-            // Xây dựng Map ảnh cho Lịch
-            final photoTxMap = <DateTime, List<TransactionModel>>{};
-            // Gom giao dịch có ảnh theo ngày, mới nhất trước.
+            // Gom mọi giao dịch theo ngày cho Lịch, mới nhất trước.
+            // Ô lịch hiện 2 giao dịch mới nhất: ảnh nếu có, không thì icon danh mục.
+            final dayTxMap = <DateTime, List<TransactionModel>>{};
             final sortedTx = [...transactions]..sort((a, b) => b.transactionAt.compareTo(a.transactionAt));
             for (final tx in sortedTx) {
-              if (tx.localThumbnailPath != null || tx.localImagePath != null || tx.cloudImageUrl != null) {
-                final key = DateTime.utc(tx.transactionAt.year, tx.transactionAt.month, tx.transactionAt.day);
-                photoTxMap.putIfAbsent(key, () => []).add(tx);
-              }
+              final key = DateTime.utc(tx.transactionAt.year, tx.transactionAt.month, tx.transactionAt.day);
+              dayTxMap.putIfAbsent(key, () => []).add(tx);
             }
 
             final txWithPhotos = transactions.where((t) => t.localThumbnailPath != null || t.localImagePath != null || t.cloudImageUrl != null).toList();
@@ -204,7 +202,7 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                   const SizedBox(height: AppSpacing.xl),
 
                   if (isCalendarView) ...[
-                    KeyedSubtree(key: _calendarKey, child: _buildCalendar(photoTxMap)),
+                    KeyedSubtree(key: _calendarKey, child: _buildCalendar(dayTxMap)),
                     const SizedBox(height: AppSpacing.xl),
                     KeyedSubtree(key: _summaryKey, child: _buildSummaryCard(totalExpense, totalIncome, avgPerDay)),
                     const SizedBox(height: AppSpacing.xxl),
@@ -303,7 +301,7 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
     );
   }
 
-  Widget _buildCalendar(Map<DateTime, List<TransactionModel>> photoTxMap) {
+  Widget _buildCalendar(Map<DateTime, List<TransactionModel>> dayTxMap) {
     return TableCalendar(
       firstDay: DateTime.utc(2020, 1, 1),
       lastDay: DateTime.utc(2030, 12, 31),
@@ -341,22 +339,40 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
         setState(() => _focusedDay = focusedDay);
       },
       calendarBuilders: CalendarBuilders(
-        defaultBuilder: (context, day, focusedDay) => _buildCalendarCell(day, photoTxMap),
-        todayBuilder: (context, day, focusedDay) => _buildCalendarCell(day, photoTxMap, isToday: true),
-        selectedBuilder: (context, day, focusedDay) => _buildCalendarCell(day, photoTxMap, isSelected: true),
+        defaultBuilder: (context, day, focusedDay) => _buildCalendarCell(day, dayTxMap),
+        todayBuilder: (context, day, focusedDay) => _buildCalendarCell(day, dayTxMap, isToday: true),
+        selectedBuilder: (context, day, focusedDay) => _buildCalendarCell(day, dayTxMap, isSelected: true),
         outsideBuilder: (context, day, focusedDay) => const SizedBox.shrink(),
       ),
     );
   }
 
-  Widget _buildCalendarCell(DateTime day, Map<DateTime, List<TransactionModel>> photoTxMap, {bool isToday = false, bool isSelected = false}) {
+  Widget _buildCalendarCell(DateTime day, Map<DateTime, List<TransactionModel>> dayTxMap, {bool isToday = false, bool isSelected = false}) {
     final normalizedDay = DateTime.utc(day.year, day.month, day.day);
-    final photos = photoTxMap[normalizedDay] ?? const <TransactionModel>[];
-    final shown = photos.take(2).toList(); // đã sắp mới nhất trước
-    final extra = photos.length - shown.length;
+    final dayTxs = dayTxMap[normalizedDay] ?? const <TransactionModel>[];
+    // 2 giao dịch mới nhất của ngày (đã sắp mới nhất trước): có ảnh thì hiện ảnh, không thì icon danh mục.
+    final shown = dayTxs.take(2).toList();
+    final extra = dayTxs.length - shown.length;
     const green = AppColors.primary;
 
-    Widget thumb(TransactionModel tx) {
+    Widget categoryTile(TransactionModel tx, double size) {
+      final cat = _categoryOf(tx.categoryId);
+      final color = categoryColor(cat?.color);
+      return Container(
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(color.withValues(alpha: 0.18), Colors.white),
+          borderRadius: BorderRadius.circular(AppRadius.xs),
+          border: Border.all(color: Colors.white, width: 1.5),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.15), blurRadius: 3)],
+        ),
+        alignment: Alignment.center,
+        child: Icon(categoryIcon(cat?.icon), size: size * 0.55, color: color),
+      );
+    }
+
+    Widget thumb(TransactionModel tx, double size) {
+      final hasPhoto = tx.localThumbnailPath != null || tx.localImagePath != null || tx.cloudImageUrl != null;
+      if (!hasPhoto) return categoryTile(tx, size);
       return Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.xs),
@@ -387,14 +403,14 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
           children: [
             // Ảnh mới nhất nằm trên cùng, ảnh thứ hai lệch nhẹ phía sau.
             if (shown.length > 1)
-              Positioned(left: 1, bottom: 0, width: size, height: size, child: thumb(shown[1])),
+              Positioned(left: 1, bottom: 0, width: size, height: size, child: thumb(shown[1], size)),
             Positioned(
               right: shown.length > 1 ? 1 : null,
               left: shown.length > 1 ? null : (c.maxWidth - size) / 2,
               top: shown.length > 1 ? 0 : (c.maxHeight - size) / 2,
               width: size,
               height: size,
-              child: thumb(shown[0]),
+              child: thumb(shown[0], size),
             ),
             if (extra > 0)
               Positioned(
