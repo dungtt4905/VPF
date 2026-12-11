@@ -19,6 +19,11 @@ export class StorageService {
     endpoint: this.requireEnv('S3_ENDPOINT'),
     region: this.requireEnv('S3_REGION'),
     forcePathStyle: true, // Supabase yêu cầu path-style
+    // AWS SDK >= 3.729 mặc định gắn checksum CRC32 vào presigned URL, tính trên body rỗng
+    // (x-amz-checksum-crc32=AAAAAA==). Client PUT ảnh thật -> checksum lệch -> Supabase từ chối.
+    // Chỉ tính checksum khi API bắt buộc để URL không còn chứa checksum cố định.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
     credentials: {
       accessKeyId: this.requireEnv('S3_ACCESS_KEY'),
       secretAccessKey: this.requireEnv('S3_SECRET_KEY'),

@@ -50,6 +50,10 @@ class CloudImageService {
       );
 
       return UploadedImage(url: data['publicUrl'] as String, key: data['key'] as String);
+    } on DioException catch (e) {
+      // In cả body lỗi của server (vd. SignatureDoesNotMatch, checksum lệch) để dễ chẩn đoán.
+      debugPrint('Upload ảnh thất bại: ${e.response?.statusCode} ${e.response?.data ?? e.message}');
+      return null;
     } catch (e) {
       debugPrint('Upload ảnh thất bại: $e');
       return null;
