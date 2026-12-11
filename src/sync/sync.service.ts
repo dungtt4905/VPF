@@ -29,6 +29,9 @@ const DATE_FIELDS = [
   'createdAt', 'updatedAt', 'deletedAt', 'transactionAt', 'startDate', 'endDate', 'periodStart', 'periodEnd', 'paidAt',
 ];
 
+// Lùi mốc pull để không lỡ bản ghi của một push đang chạy dở (xem pull()).
+const PULL_OVERLAP_MS = 30_000;
+
 @Injectable()
 export class SyncService {
   constructor(private prisma: PrismaService) {}
@@ -50,33 +53,35 @@ export class SyncService {
 
   async pull(userId: string, since: Date) {
     const db = this.prisma as any;
-    // Chốt mốc thời gian trước khi query để không bỏ sót bản ghi cập nhật giữa chừng
-    const timestamp = new Date().toISOString();
+    // Chốt mốc thời gian trước khi query để không bỏ sót bản ghi cập nhật giữa chừng.
+    // Mốc lùi lại PULL_OVERLAP_MS: một lần push đang chạy dở (syncedAt đã gán nhưng chưa commit) lúc pull sẽ chưa
+    // thấy bản ghi đó; lùi mốc để lần pull sau kéo lại. Kéo trùng vô hại vì client chỉ ghi đè khi bản ghi mới hơn.
+    const timestamp = new Date(Date.now() - PULL_OVERLAP_MS).toISOString();
 
     // Danh mục của chính user + danh mục hệ thống (không thuộc user nào)
     const categories = await db.category.findMany({
       where: {
         OR: [{ userId }, { isPredefined: true, userId: null }],
-        updatedAt: { gt: since },
+        syncedAt: { gt: since },
       },
     });
 
     const transactions = await db.transaction.findMany({
-      where: { userId, updatedAt: { gt: since } },
+      where: { userId, syncedAt: { gt: since } },
     });
 
     const budgets = await db.budget.findMany({
-      where: { userId, updatedAt: { gt: since } },
+      where: { userId, syncedAt: { gt: since } },
     });
 
     const budgetPlans = await db.budgetPlan.findMany({
-      where: { userId, updatedAt: { gt: since } },
+      where: { userId, syncedAt: { gt: since } },
     });
     const budgetJars = await db.budgetJar.findMany({
-      where: { userId, updatedAt: { gt: since } },
+      where: { userId, syncedAt: { gt: since } },
     });
     const budgetCategories = await db.budgetCategory.findMany({
-      where: { userId, updatedAt: { gt: since } },
+      where: { userId, syncedAt: { gt: since } },
     });
 
     // Prisma Decimal serialize thành chuỗi JSON; ép về number để Flutter (`as num`) parse được
@@ -154,6 +159,10 @@ export class SyncService {
       for (const key of DATE_FIELDS) {
         if (payload[key]) payload[key] = new Date(payload[key]);
       }
+
+      // Mốc do máy chủ gán (không tin giờ thiết bị): pull lọc theo cột này nên bản ghi sửa ngoại tuyến rồi push muộn
+      // vẫn được các thiết bị khác kéo về
+      payload.syncedAt = new Date();
 
       // Last-Write-Wins
       if (!existItem) {

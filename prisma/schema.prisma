@@ -66,10 +66,12 @@ model Category {
 
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
+  syncedAt     DateTime @default(now()) // thời điểm máy chủ ghi bản ghi, dùng làm mốc kéo dữ liệu (xem sync.service.ts)
   deletedAt    DateTime?
 
   @@index([userId])
   @@index([parentId])
+  @@index([syncedAt])
   @@map("categories")
 }
 
@@ -94,11 +96,12 @@ model Transaction {
 
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
+  syncedAt     DateTime @default(now()) // thời điểm máy chủ ghi bản ghi, dùng làm mốc kéo dữ liệu (xem sync.service.ts)
   deletedAt     DateTime?
 
   @@index([userId, transactionAt])
   @@index([userId, categoryId])
-  @@index([updatedAt])
+  @@index([syncedAt])
   @@map("transactions")
 }
 
@@ -119,6 +122,7 @@ model Budget {
 
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
+  syncedAt     DateTime @default(now()) // thời điểm máy chủ ghi bản ghi, dùng làm mốc kéo dữ liệu (xem sync.service.ts)
   deletedAt      DateTime?
 
   @@index([userId, startDate, endDate])
@@ -140,10 +144,11 @@ model BudgetPlan {
 
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+  syncedAt     DateTime @default(now()) // thời điểm máy chủ ghi bản ghi, dùng làm mốc kéo dữ liệu (xem sync.service.ts)
   deletedAt      DateTime?
 
   @@index([userId, periodStart])
-  @@index([updatedAt])
+  @@index([syncedAt])
   @@map("budget_plans")
 }
 
@@ -167,11 +172,12 @@ model BudgetJar {
 
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+  syncedAt     DateTime @default(now()) // thời điểm máy chủ ghi bản ghi, dùng làm mốc kéo dữ liệu (xem sync.service.ts)
   deletedAt      DateTime?
 
   @@index([planId])
   @@index([userId, jarKey])
-  @@index([updatedAt])
+  @@index([syncedAt])
   @@map("budget_jars")
 }
 
@@ -193,10 +199,11 @@ model BudgetCategory {
 
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  syncedAt     DateTime @default(now()) // thời điểm máy chủ ghi bản ghi, dùng làm mốc kéo dữ liệu (xem sync.service.ts)
   deletedAt    DateTime?
 
   @@index([planId, categoryId])
   @@index([jarId])
-  @@index([updatedAt])
+  @@index([syncedAt])
   @@map("budget_categories")
 }
