@@ -8,7 +8,7 @@ type Row = Record<string, any>;
 type Model = 'category' | 'transaction' | 'budget' | 'budgetPlan' | 'budgetJar' | 'budgetCategory';
 
 const FIELDS: Record<Model, string[]> = {
-  category: ['id', 'userId', 'parentId', 'name', 'icon', 'color', 'type', 'isPredefined', 'createdAt', 'updatedAt', 'deletedAt'],
+  category: ['id', 'userId', 'parentId', 'name', 'icon', 'color', 'type', 'createdAt', 'updatedAt', 'deletedAt'],
   transaction: [
     'id', 'userId', 'categoryId', 'title', 'amount', 'type', 'paymentMethod', 'note',
     'imageUrl', 'imageKey', 'transactionAt', 'createdAt', 'updatedAt', 'deletedAt',
@@ -25,12 +25,45 @@ const FIELDS: Record<Model, string[]> = {
   budgetCategory: ['id', 'userId', 'planId', 'jarId', 'categoryId', 'categoryName', 'createdAt', 'updatedAt', 'deletedAt'],
 };
 
+// Khóa ngoại mà client điền vào: chỉ chấp nhận khi trỏ tới bản ghi của user (danh mục thì cho thêm danh mục hệ thống)
+const REFS: Record<Model, { field: string; model: Model }[]> = {
+  category: [{ field: 'parentId', model: 'category' }],
+  transaction: [{ field: 'categoryId', model: 'category' }],
+  budget: [{ field: 'categoryId', model: 'category' }],
+  budgetPlan: [],
+  budgetJar: [{ field: 'planId', model: 'budgetPlan' }],
+  budgetCategory: [
+    { field: 'planId', model: 'budgetPlan' },
+    { field: 'jarId', model: 'budgetJar' },
+    { field: 'categoryId', model: 'category' },
+  ],
+};
+
+/** Bản ghi server không ghi: `older` là bản server đã mới hơn hoặc bằng (client không cần đẩy lại). */
+export type Rejection = { table: Model; id: string; reason: 'not_owner' | 'bad_reference' | 'older' };
+
 const DATE_FIELDS = [
   'createdAt', 'updatedAt', 'deletedAt', 'transactionAt', 'startDate', 'endDate', 'periodStart', 'periodEnd', 'paidAt',
 ];
 
+// Mỗi lần push ~100 bản ghi (client chia lô) ≈ 100 lệnh ghi + vài truy vấn kiểm tra ≈ 125 truy vấn. Đã đo ~55 ms/truy vấn
+// từ máy dev tới DB cloud -> ~7 giây, vượt mốc mặc định 5 giây của Prisma (lỗi P2028). 30 giây = dư ~4 lần.
+const PUSH_TX_TIMEOUT_MS = 30_000;
+
 // Lùi mốc pull để không lỡ bản ghi của một push đang chạy dở (xem pull()).
 const PULL_OVERLAP_MS = 30_000;
+
+// Đồng hồ điện thoại có thể lệch nhẹ; quá mức này thì coi là sai và kẹp về giờ server (xem clampUpdatedAt).
+const MAX_CLOCK_SKEW_MS = 5 * 60_000;
+
+/**
+ * Last-Write-Wins dựa trên updatedAt do client gửi, nên phải chặn giá trị ở tương lai: nếu không, một bản ghi
+ * mang năm 2099 sẽ thắng mọi lần sửa hợp lệ về sau. Kẹp (không từ chối) để bản ghi vẫn lên server, không làm kẹt cả lô.
+ */
+export function clampUpdatedAt(value: unknown, now = Date.now()): Date {
+  const t = new Date(value as string).getTime();
+  return Number.isNaN(t) || t > now + MAX_CLOCK_SKEW_MS ? new Date(now) : new Date(t);
+}
 
 @Injectable()
 export class SyncService {
@@ -38,17 +71,23 @@ export class SyncService {
 
   async push(userId: string, data: SyncPushDto) {
     // Toàn bộ push nằm trong một transaction: thứ tự category -> transaction -> budget -> plan -> jar -> liên kết
-    await this.prisma.$transaction(async (tx) => {
-      const db = tx as any;
-      await this.processTable(db, 'category', userId, this.sortCategoriesParentFirst(data.categories));
-      await this.processTable(db, 'transaction', userId, data.transactions);
-      await this.processTable(db, 'budget', userId, data.budgets);
-      await this.processTable(db, 'budgetPlan', userId, data.budgetPlans);
-      await this.processTable(db, 'budgetJar', userId, data.budgetJars);
-      await this.processTable(db, 'budgetCategory', userId, data.budgetCategories);
-    });
+    const rejected = await this.prisma.$transaction(
+      async (tx) => {
+        const db = tx as any;
+        return [
+          ...(await this.processTable(db, 'category', userId, this.sortCategoriesParentFirst(data.categories))),
+          ...(await this.processTable(db, 'transaction', userId, data.transactions)),
+          ...(await this.processTable(db, 'budget', userId, data.budgets)),
+          ...(await this.processTable(db, 'budgetPlan', userId, data.budgetPlans)),
+          ...(await this.processTable(db, 'budgetJar', userId, data.budgetJars)),
+          ...(await this.processTable(db, 'budgetCategory', userId, data.budgetCategories)),
+        ];
+      },
+      { timeout: PUSH_TX_TIMEOUT_MS, maxWait: 10_000 },
+    );
 
-    return { success: true, timestamp: new Date().toISOString() };
+    // `rejected` là trường thêm vào: app cũ bỏ qua nó, vẫn đọc `success` như trước
+    return { success: true, timestamp: new Date().toISOString(), rejected };
   }
 
   async pull(userId: string, since: Date) {
@@ -133,32 +172,45 @@ export class SyncService {
     modelName: Model,
     userId: string,
     incomingData?: Row[],
-  ) {
-    if (!incomingData || incomingData.length === 0) return;
+  ): Promise<Rejection[]> {
+    const rejected: Rejection[] = [];
+    if (!incomingData || incomingData.length === 0) return rejected;
 
     const ids = incomingData.map((item) => item.id);
     const existingRecords: Row[] = await db[modelName].findMany({ where: { id: { in: ids } } });
     const existingMap = new Map<string, Row>(existingRecords.map((item) => [item.id, item]));
+    const validRefs = await this.loadValidRefs(db, modelName, userId, incomingData);
+    const accepted = new Set<string>(); // id đã ghi trong lô này (danh mục con có thể trỏ tới cha cùng lô)
 
     // Tuần tự (không Promise.all) để giữ thứ tự cha -> con trong transaction
     for (const item of incomingData) {
       const existItem = existingMap.get(item.id);
+      const reject = (reason: Rejection['reason']) => void rejected.push({ table: modelName, id: item.id, reason });
+
+      // Khóa ngoại phải trỏ tới bản ghi của chính user (hoặc danh mục hệ thống), không phải của người khác
+      const badRef = REFS[modelName].some((ref) => {
+        const target = item[ref.field];
+        return target != null && !validRefs[ref.field]!.has(target) && !(ref.model === modelName && accepted.has(target));
+      });
+      if (badRef) {
+        reject('bad_reference');
+        continue;
+      }
 
       const payload: Row = {};
       for (const key of FIELDS[modelName]) {
         if (item[key] !== undefined) payload[key] = item[key];
       }
 
-      // Gắn user; riêng danh mục hệ thống thì không thuộc user nào
-      if (modelName === 'category' && item.isPredefined) {
-        payload.userId = null;
-      } else {
-        payload.userId = userId;
-      }
+      // Mọi bản ghi sync thuộc user đang đăng nhập. Danh mục hệ thống (userId null) chỉ do server seed,
+      // không nhận cờ isPredefined từ client (xem system-categories.ts).
+      payload.userId = userId;
 
       for (const key of DATE_FIELDS) {
         if (payload[key]) payload[key] = new Date(payload[key]);
       }
+
+      payload.updatedAt = clampUpdatedAt(item.updatedAt);
 
       // Mốc do máy chủ gán (không tin giờ thiết bị): pull lọc theo cột này nên bản ghi sửa ngoại tuyến rồi push muộn
       // vẫn được các thiết bị khác kéo về
@@ -167,15 +219,34 @@ export class SyncService {
       // Last-Write-Wins
       if (!existItem) {
         await db[modelName].create({ data: payload });
+        accepted.add(item.id);
       } else {
         // Không cho ghi đè bản ghi của user khác (hoặc danh mục hệ thống)
-        if (existItem.userId !== userId) continue;
-        const incomingDate = new Date(item.updatedAt);
-        if (incomingDate > new Date(existItem.updatedAt)) {
+        if (existItem.userId !== userId) {
+          reject('not_owner');
+          continue;
+        }
+        if (payload.updatedAt > new Date(existItem.updatedAt)) {
           const { id: _id, ...data } = payload;
           await db[modelName].update({ where: { id: item.id }, data });
+        } else {
+          reject('older');
         }
+        accepted.add(item.id);
       }
     }
+    return rejected;
+  }
+
+  /** Với mỗi khóa ngoại của bảng, trả về tập id (trong lô này) mà user được phép trỏ tới. */
+  private async loadValidRefs(db: any, modelName: Model, userId: string, rows: Row[]) {
+    const result: Record<string, Set<string>> = {};
+    for (const ref of REFS[modelName]) {
+      const wanted = [...new Set(rows.map((r) => r[ref.field]).filter((v) => v != null))];
+      const owner = ref.model === 'category' ? { OR: [{ userId }, { userId: null }] } : { userId };
+      const found: Row[] = wanted.length ? await db[ref.model].findMany({ where: { id: { in: wanted }, ...owner } }) : [];
+      result[ref.field] = new Set(found.map((r) => r.id));
+    }
+    return result;
   }
 }

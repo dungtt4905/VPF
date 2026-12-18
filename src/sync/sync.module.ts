@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
 import { SyncController } from './sync.controller';
 import { SyncService } from './sync.service';
-import { PrismaService } from '../prisma.service';
+import { PrismaModule } from '../prisma.module';
 
 @Module({
+  imports: [PrismaModule],
   controllers: [SyncController],
-  providers: [SyncService, PrismaService],
+  providers: [SyncService],
 })
 export class SyncModule {}

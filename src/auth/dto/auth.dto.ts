@@ -1,6 +1,11 @@
+import { Transform } from 'class-transformer';
 import { IsEmail, IsString, MinLength, IsOptional, IsNotEmpty, ValidateIf } from 'class-validator';
 
+// Email không phân biệt hoa/thường: chuẩn hóa trước khi kiểm tra và lưu
+const normalizeEmail = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toLowerCase() : value);
+
 export class RegisterDto {
+  @Transform(normalizeEmail)
   @IsEmail()
   email!: string;
 
@@ -18,6 +23,7 @@ export class RegisterDto {
 }
 
 export class LoginDto {
+  @Transform(normalizeEmail)
   @IsEmail()
   email!: string;
 

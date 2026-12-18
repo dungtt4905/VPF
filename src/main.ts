@@ -1,18 +1,28 @@
 import "reflect-metadata";
+import "./load-env"; // phải đứng trước các import khác để .env được nạp trước
 import { NestFactory } from "@nestjs/core";
+import { NestExpressApplication } from "@nestjs/platform-express";
 import { ValidationPipe } from "@nestjs/common";
 import { AppModule } from "./app.module";
-
-try {
-  process.loadEnvFile();
-} catch {
-  // Không có file .env: dùng biến môi trường của hệ thống
-}
+import { PrismaService } from "./prisma.service";
+import { seedSystemCategories } from "./system-categories";
+import { assertRequiredEnv } from "./env";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  assertRequiredEnv();
 
-  // Server chạy sau proxy của Render: lấy IP thật của client để giới hạn tần suất đúng
+  // Tự cấu hình body parser để nâng giới hạn JSON: mặc định 100 KB, mà một lô push 100 bản ghi dài (ghi chú ~300 ký tự)
+  // đã ~90 KB. 1 MB dư ~11 lần cho lô 100 bản ghi nhưng vẫn đủ nhỏ để không thành cửa ngõ gửi dữ liệu khổng lồ.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
+  app.useBodyParser("json", { limit: "1mb" });
+
+  // Danh mục hệ thống do server giữ; giao dịch của app tham chiếu tới chúng nên phải có trước khi nhận request
+  await seedSystemCategories(app.get(PrismaService, { strict: false }));
+
+  // Để Nest gọi onModuleDestroy (đóng DB) khi nhận SIGTERM lúc Railway redeploy
+  app.enableShutdownHooks();
+
+  // Server chạy sau proxy của Railway: lấy IP thật của client để giới hạn tần suất đúng
   app.getHttpAdapter().getInstance().set("trust proxy", 1);
 
   // App mobile không gửi header Origin nên không bị CORS chặn. Chỉ mở cho web origin khai báo trong CORS_ORIGINS

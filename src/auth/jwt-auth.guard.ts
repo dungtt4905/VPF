@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 export interface AuthPayload {
   sub: string;
   email: string;
+  type: 'access' | 'refresh';
 }
 
 interface AuthedRequest {
@@ -26,9 +27,10 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     try {
-      // Access token được ký bằng secret mặc định của JwtModule;
-      // refresh token dùng secret khác nên sẽ bị từ chối ở đây.
-      req.user = await this.jwtService.verifyAsync<AuthPayload>(token);
+      // Secret khác nhau đã chặn refresh token; kiểm tra thêm claim type phòng khi cấu hình sai
+      const payload = await this.jwtService.verifyAsync<AuthPayload>(token);
+      if (payload.type !== 'access') throw new Error('Not an access token');
+      req.user = payload;
       return true;
     } catch {
       throw new UnauthorizedException('Invalid or expired token');

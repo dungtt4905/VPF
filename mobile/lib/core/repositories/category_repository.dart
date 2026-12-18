@@ -70,7 +70,7 @@ class CategoryRepository {
         ..type = type
         ..isPredefined = true
         ..parentId = parentId
-        ..isSynced = false
+        ..isSynced = true
         ..createdAt = now
         ..updatedAt = now;
     }
@@ -101,6 +101,18 @@ class CategoryRepository {
 
     await _cleanupLegacySeeds(defaults);
     await _migrateNameBasedCategoryIds();
+    await _markPredefinedSynced();
+  }
+
+  /// Danh mục hệ thống do server giữ, không push lên. Máy đã cài bản cũ còn bản ghi `isSynced = false` -> dọn một lần.
+  Future<void> _markPredefinedSynced() async {
+    await isar.writeTxn(() async {
+      final pending = await isar.categoryModels.filter().isPredefinedEqualTo(true).isSyncedEqualTo(false).findAll();
+      for (final c in pending) {
+        c.isSynced = true;
+      }
+      await isar.categoryModels.putAll(pending);
+    });
   }
 
   /// Ánh xạ tên danh mục hardcode cũ (từ các màn Add/Edit trước đây) -> UUID cố định.
@@ -172,10 +184,11 @@ class CategoryRepository {
           await isar.categoryModels.putAll(children);
         }
 
+        // Danh mục hệ thống không bao giờ push (server không nhận), nên đánh dấu đã sync luôn.
         old
           ..deletedAt = now
           ..updatedAt = now
-          ..isSynced = false;
+          ..isSynced = true;
         await isar.categoryModels.put(old);
       }
     });

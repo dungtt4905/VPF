@@ -7,5 +7,9 @@ export function requireJwtSecret(name: 'JWT_SECRET' | 'JWT_REFRESH_SECRET'): str
   if (!value) {
     throw new Error(`Missing required environment variable: ${name}`);
   }
+  // Hai secret trùng nhau thì chữ ký không còn phân biệt được access và refresh token
+  if (name === 'JWT_REFRESH_SECRET' && value === process.env.JWT_SECRET?.trim()) {
+    throw new Error('JWT_REFRESH_SECRET must differ from JWT_SECRET');
+  }
   return value;
 }
