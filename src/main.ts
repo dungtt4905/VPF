@@ -1,18 +1,16 @@
 import "reflect-metadata";
+import "./load-env"; // phải đứng trước các import khác để .env được nạp trước
 import { NestFactory } from "@nestjs/core";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { ValidationPipe } from "@nestjs/common";
 import { AppModule } from "./app.module";
 import { PrismaService } from "./prisma.service";
 import { seedSystemCategories } from "./system-categories";
-
-try {
-  process.loadEnvFile();
-} catch {
-  // Không có file .env: dùng biến môi trường của hệ thống
-}
+import { assertRequiredEnv } from "./env";
 
 async function bootstrap() {
+  assertRequiredEnv();
+
   // Tự cấu hình body parser để nâng giới hạn JSON: mặc định 100 KB, mà một lô push 100 bản ghi dài (ghi chú ~300 ký tự)
   // đã ~90 KB. 1 MB dư ~11 lần cho lô 100 bản ghi nhưng vẫn đủ nhỏ để không thành cửa ngõ gửi dữ liệu khổng lồ.
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
