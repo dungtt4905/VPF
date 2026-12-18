@@ -5,6 +5,9 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { LoginDto, RegisterDto } from './dto/auth.dto';
 
 const ACCESS_SECRET = 'access-secret-for-test';
 const REFRESH_SECRET = 'refresh-secret-for-test';
@@ -13,7 +16,7 @@ async function setup() {
   process.env.JWT_SECRET = ACCESS_SECRET;
   process.env.JWT_REFRESH_SECRET = REFRESH_SECRET;
   const user = { id: 'u1', email: 'a@b.c', name: 'A', avatarUrl: null, deletedAt: null, passwordHash: await bcrypt.hash('secret1', 4) };
-  const prisma: any = { user: { findUnique: async () => user } };
+  const prisma: any = { user: { findUnique: async () => user, findFirst: async () => user } };
   const jwt = new JwtService({ secret: ACCESS_SECRET });
   const service = new AuthService(prisma, jwt);
   const guard = new JwtAuthGuard(jwt);
@@ -46,4 +49,33 @@ test('5-4: khởi động báo lỗi nếu hai secret trùng nhau', async () => 
   const { jwt } = await setup();
   process.env.JWT_REFRESH_SECRET = ACCESS_SECRET;
   assert.throws(() => new AuthService({} as any, jwt), /must differ/);
+});
+
+test('D4-3: email được trim và chuyển chữ thường trước khi kiểm tra', async () => {
+  const login = plainToInstance(LoginDto, { email: '  Foo@Example.COM ', password: 'x' });
+  assert.equal(login.email, 'foo@example.com');
+  assert.equal((await validate(login)).length, 0);
+  assert.equal(plainToInstance(RegisterDto, { email: 'A@B.C', password: 'secret1' }).email, 'a@b.c');
+});
+
+test('D4-3: tra email không phân biệt hoa/thường (khớp cả tài khoản cũ lưu chữ hoa)', async () => {
+  const wheres: any[] = [];
+  const user = { id: 'u1', email: 'Foo@x.com', deletedAt: null, passwordHash: await bcrypt.hash('secret1', 4), name: null, avatarUrl: null };
+  const prisma: any = { user: { findFirst: async ({ where }: any) => (wheres.push(where), user) } };
+  process.env.JWT_SECRET = ACCESS_SECRET;
+  process.env.JWT_REFRESH_SECRET = REFRESH_SECRET;
+  const service = new AuthService(prisma, new JwtService({ secret: ACCESS_SECRET }));
+
+  await service.login({ email: 'foo@x.com', password: 'secret1' } as any);
+  assert.deepEqual(wheres[0], { email: { equals: 'foo@x.com', mode: 'insensitive' } });
+  await assert.rejects(service.register({ email: 'foo@x.com', password: 'secret1' } as any), /already in use/);
+});
+
+test('D4-4: login từ chối tài khoản đã xóa mềm, báo giống sai mật khẩu', async () => {
+  const user = { id: 'u1', email: 'a@b.c', deletedAt: new Date(), passwordHash: await bcrypt.hash('secret1', 4), name: null, avatarUrl: null };
+  process.env.JWT_SECRET = ACCESS_SECRET;
+  process.env.JWT_REFRESH_SECRET = REFRESH_SECRET;
+  const service = new AuthService({ user: { findFirst: async () => user } } as any, new JwtService({ secret: ACCESS_SECRET }));
+
+  await assert.rejects(service.login({ email: 'a@b.c', password: 'secret1' } as any), /Invalid credentials/);
 });

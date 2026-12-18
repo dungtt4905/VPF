@@ -17,7 +17,7 @@ export class AuthService {
   async register(dto: RegisterDto) {
     // Kiểm tra xem user có cung cấp email không
     if (dto.email) {
-      const existingUser = await this.prisma.user.findUnique({ where: { email: dto.email } });
+      const existingUser = await this.findByEmail(dto.email);
       if (existingUser) {
         throw new ConflictException('Email already in use');
       }
@@ -40,11 +40,9 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
+    const user = await this.findByEmail(dto.email);
 
-    if (!user || !user.passwordHash) {
+    if (!user || user.deletedAt || !user.passwordHash) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -55,6 +53,11 @@ export class AuthService {
     }
 
     return this.generateTokens(user.id, user.email || "", user.name, user.avatarUrl);
+  }
+
+  // Tìm không phân biệt hoa/thường để vẫn khớp tài khoản cũ lưu email có chữ hoa (email mới luôn lưu chữ thường)
+  private findByEmail(email: string) {
+    return this.prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
   }
 
   async refresh(refreshToken: string) {
