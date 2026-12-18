@@ -29,6 +29,10 @@ class SyncService {
   Timer? _debounce;
   bool _wasOffline = false;
 
+  /// Bản ghi server từ chối vĩnh viễn (không phải của user / trỏ tới dữ liệu của người khác). Không đẩy lại trong phiên
+  /// này để khỏi lặp vô hạn; vẫn `isSynced = false` nên sẽ thử lại khi mở lại app.
+  final Set<String> _blocked = {};
+
   SyncService(this._isar, this._api, this._storage, this._transactions, this._avatar, this._plans);
 
   /// Tự động đồng bộ (sau 3s) mỗi khi dữ liệu local thay đổi và còn việc chưa đồng bộ.
@@ -89,22 +93,35 @@ class SyncService {
       await _hasUnsynced() || _avatar.hasPending || await _transactions.hasPendingImages();
 
   Future<bool> _hasUnsynced() async {
-    return await _isar.transactionModels.filter().isSyncedEqualTo(false).count() > 0 ||
-        await _isar.categoryModels.filter().isSyncedEqualTo(false).count() > 0 ||
-        await _isar.budgetPlanModels.filter().isSyncedEqualTo(false).count() > 0 ||
-        await _isar.budgetJarModels.filter().isSyncedEqualTo(false).count() > 0 ||
-        await _isar.budgetCategoryModels.filter().isSyncedEqualTo(false).count() > 0;
+    if (_blocked.isEmpty) {
+      return await _isar.transactionModels.filter().isSyncedEqualTo(false).count() > 0 ||
+          await _isar.categoryModels.filter().isSyncedEqualTo(false).count() > 0 ||
+          await _isar.budgetPlanModels.filter().isSyncedEqualTo(false).count() > 0 ||
+          await _isar.budgetJarModels.filter().isSyncedEqualTo(false).count() > 0 ||
+          await _isar.budgetCategoryModels.filter().isSyncedEqualTo(false).count() > 0;
+    }
+    final u = await _unsynced();
+    return u.cats.isNotEmpty || u.txns.isNotEmpty || u.plans.isNotEmpty || u.jars.isNotEmpty || u.links.isNotEmpty;
+  }
+
+  /// Bản ghi chờ đẩy, trừ những bản server đã từ chối trong phiên này.
+  Future<({List<CategoryModel> cats, List<TransactionModel> txns, List<BudgetPlanModel> plans, List<BudgetJarModel> jars, List<BudgetCategoryModel> links})>
+  _unsynced() async {
+    bool ok(String syncId) => !_blocked.contains(syncId);
+    return (
+      cats: (await _isar.categoryModels.filter().isSyncedEqualTo(false).findAll()).where((e) => ok(e.syncId)).toList(),
+      txns: (await _isar.transactionModels.filter().isSyncedEqualTo(false).findAll()).where((e) => ok(e.syncId)).toList(),
+      plans: (await _isar.budgetPlanModels.filter().isSyncedEqualTo(false).findAll()).where((e) => ok(e.syncId)).toList(),
+      jars: (await _isar.budgetJarModels.filter().isSyncedEqualTo(false).findAll()).where((e) => ok(e.syncId)).toList(),
+      links: (await _isar.budgetCategoryModels.filter().isSyncedEqualTo(false).findAll()).where((e) => ok(e.syncId)).toList(),
+    );
   }
 
   Future<void> _push() async {
-    final cats = await _isar.categoryModels.filter().isSyncedEqualTo(false).findAll();
-    final txns = await _isar.transactionModels.filter().isSyncedEqualTo(false).findAll();
-    final plans = await _isar.budgetPlanModels.filter().isSyncedEqualTo(false).findAll();
-    final jars = await _isar.budgetJarModels.filter().isSyncedEqualTo(false).findAll();
-    final links = await _isar.budgetCategoryModels.filter().isSyncedEqualTo(false).findAll();
+    final (:cats, :txns, :plans, :jars, :links) = await _unsynced();
     if (cats.isEmpty && txns.isEmpty && plans.isEmpty && jars.isEmpty && links.isEmpty) return;
 
-    await _api.dio.post('/sync/push', data: {
+    final res = await _api.dio.post('/sync/push', data: {
       'categories': cats.map((e) => e.toJson()).toList(),
       'transactions': txns.map((e) => e.toJson()).toList(),
       'budgetPlans': plans.map((e) => e.toJson()).toList(),
@@ -112,44 +129,63 @@ class SyncService {
       'budgetCategories': links.map((e) => e.toJson()).toList(),
     });
 
-    // Chỉ đánh dấu đã sync nếu bản ghi chưa bị sửa tiếp trong lúc push.
+    // Server cũ không trả `rejected` -> danh sách rỗng, hành vi như trước.
+    final blocked = _blockedIds(res.data);
+    _blocked.addAll(blocked);
+    bool accepted(String syncId) => !blocked.contains(syncId);
+
+    // Chỉ đánh dấu đã sync nếu bản ghi chưa bị sửa tiếp trong lúc push và server không từ chối.
     await _isar.writeTxn(() async {
       for (final c in cats) {
         final cur = await _isar.categoryModels.get(c.id);
-        if (cur != null && cur.updatedAt == c.updatedAt) {
+        if (cur != null && cur.updatedAt == c.updatedAt && accepted(c.syncId)) {
           cur.isSynced = true;
           await _isar.categoryModels.put(cur);
         }
       }
       for (final t in txns) {
         final cur = await _isar.transactionModels.get(t.id);
-        if (cur != null && cur.updatedAt == t.updatedAt) {
+        if (cur != null && cur.updatedAt == t.updatedAt && accepted(t.syncId)) {
           cur.isSynced = true;
           await _isar.transactionModels.put(cur);
         }
       }
       for (final p in plans) {
         final cur = await _isar.budgetPlanModels.get(p.id);
-        if (cur != null && cur.updatedAt == p.updatedAt) {
+        if (cur != null && cur.updatedAt == p.updatedAt && accepted(p.syncId)) {
           cur.isSynced = true;
           await _isar.budgetPlanModels.put(cur);
         }
       }
       for (final j in jars) {
         final cur = await _isar.budgetJarModels.get(j.id);
-        if (cur != null && cur.updatedAt == j.updatedAt) {
+        if (cur != null && cur.updatedAt == j.updatedAt && accepted(j.syncId)) {
           cur.isSynced = true;
           await _isar.budgetJarModels.put(cur);
         }
       }
       for (final l in links) {
         final cur = await _isar.budgetCategoryModels.get(l.id);
-        if (cur != null && cur.updatedAt == l.updatedAt) {
+        if (cur != null && cur.updatedAt == l.updatedAt && accepted(l.syncId)) {
           cur.isSynced = true;
           await _isar.budgetCategoryModels.put(cur);
         }
       }
     });
+  }
+
+  /// id bản ghi bị server từ chối vì sai chủ sở hữu/khóa ngoại. `older` không tính: bản server mới hơn, pull sẽ kéo về.
+  Set<String> _blockedIds(dynamic body) {
+    final list = body is Map ? body['rejected'] : null;
+    if (list is! List) return {};
+    final ids = <String>{};
+    for (final r in list) {
+      if (r is Map && (r['reason'] == 'not_owner' || r['reason'] == 'bad_reference')) {
+        debugPrint('Sync rejected ${r['table']} ${r['id']}: ${r['reason']}');
+        ids.add(r['id'] as String);
+      }
+    }
+    return ids;
   }
 
   Future<void> _pull() async {

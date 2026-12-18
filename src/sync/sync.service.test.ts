@@ -90,3 +90,22 @@ test('6-5: liên kết ngân sách không được trỏ tới kế hoạch/hũ 
 
   assert.equal(tables['budgetCategory']?.length ?? 0, 0);
 });
+
+test('6-4: push trả danh sách bản ghi bị từ chối kèm lý do', async () => {
+  const { db } = makeFakeDb({
+    category: [
+      { id: 'theirs', userId: 'u2', updatedAt: new Date(NOW) },
+      { id: 'mine', userId: 'u1', name: 'new', updatedAt: new Date(NOW) },
+    ],
+  });
+  const svc = new SyncService(db as any);
+  const old = new Date(Date.now() - 86_400_000).toISOString();
+  const res: any = await svc.push('u1', {
+    categories: [cat({ id: 'theirs' }), cat({ id: 'mine', updatedAt: old }), cat({ id: 'ok' }), cat({ id: 'bad', parentId: 'theirs' })],
+    transactions: [{ id: 't1', categoryId: 'theirs', amount: 1, type: 'EXPENSE', updatedAt: NOW }],
+  } as any);
+
+  assert.equal(res.success, true);
+  const got = res.rejected.map((r: any) => `${r.table}:${r.id}:${r.reason}`).sort();
+  assert.deepEqual(got, ['category:bad:bad_reference', 'category:mine:older', 'category:theirs:not_owner', 'transaction:t1:bad_reference']);
+});

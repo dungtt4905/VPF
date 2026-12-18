@@ -67,17 +67,20 @@ export class SyncService {
 
   async push(userId: string, data: SyncPushDto) {
     // Toàn bộ push nằm trong một transaction: thứ tự category -> transaction -> budget -> plan -> jar -> liên kết
-    await this.prisma.$transaction(async (tx) => {
+    const rejected = await this.prisma.$transaction(async (tx) => {
       const db = tx as any;
-      await this.processTable(db, 'category', userId, this.sortCategoriesParentFirst(data.categories));
-      await this.processTable(db, 'transaction', userId, data.transactions);
-      await this.processTable(db, 'budget', userId, data.budgets);
-      await this.processTable(db, 'budgetPlan', userId, data.budgetPlans);
-      await this.processTable(db, 'budgetJar', userId, data.budgetJars);
-      await this.processTable(db, 'budgetCategory', userId, data.budgetCategories);
+      return [
+        ...(await this.processTable(db, 'category', userId, this.sortCategoriesParentFirst(data.categories))),
+        ...(await this.processTable(db, 'transaction', userId, data.transactions)),
+        ...(await this.processTable(db, 'budget', userId, data.budgets)),
+        ...(await this.processTable(db, 'budgetPlan', userId, data.budgetPlans)),
+        ...(await this.processTable(db, 'budgetJar', userId, data.budgetJars)),
+        ...(await this.processTable(db, 'budgetCategory', userId, data.budgetCategories)),
+      ];
     });
 
-    return { success: true, timestamp: new Date().toISOString() };
+    // `rejected` là trường thêm vào: app cũ bỏ qua nó, vẫn đọc `success` như trước
+    return { success: true, timestamp: new Date().toISOString(), rejected };
   }
 
   async pull(userId: string, since: Date) {
