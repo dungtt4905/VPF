@@ -58,11 +58,12 @@ export class AuthService {
   }
 
   async refresh(refreshToken: string) {
-    let payload: { sub: string };
+    let payload: { sub: string; type?: string };
     try {
-      payload = await this.jwtService.verifyAsync<{ sub: string }>(refreshToken, {
+      payload = await this.jwtService.verifyAsync<{ sub: string; type?: string }>(refreshToken, {
         secret: this.refreshSecret,
       });
+      if (payload.type !== 'refresh') throw new Error('Not a refresh token');
     } catch {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
@@ -96,13 +97,11 @@ export class AuthService {
   }
 
   private async generateTokens(userId: string, email: string, name: string | null, avatarUrl: string | null = null) {
-    const payload = { sub: userId, email };
-
     const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(payload, {
+      this.jwtService.signAsync({ sub: userId, email, type: 'access' }, {
         expiresIn: '15m',
       }),
-      this.jwtService.signAsync(payload, {
+      this.jwtService.signAsync({ sub: userId, email, type: 'refresh' }, {
         expiresIn: '7d',
         secret: this.refreshSecret,
       }),
