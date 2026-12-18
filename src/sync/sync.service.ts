@@ -32,6 +32,18 @@ const DATE_FIELDS = [
 // Lùi mốc pull để không lỡ bản ghi của một push đang chạy dở (xem pull()).
 const PULL_OVERLAP_MS = 30_000;
 
+// Đồng hồ điện thoại có thể lệch nhẹ; quá mức này thì coi là sai và kẹp về giờ server (xem clampUpdatedAt).
+const MAX_CLOCK_SKEW_MS = 5 * 60_000;
+
+/**
+ * Last-Write-Wins dựa trên updatedAt do client gửi, nên phải chặn giá trị ở tương lai: nếu không, một bản ghi
+ * mang năm 2099 sẽ thắng mọi lần sửa hợp lệ về sau. Kẹp (không từ chối) để bản ghi vẫn lên server, không làm kẹt cả lô.
+ */
+export function clampUpdatedAt(value: unknown, now = Date.now()): Date {
+  const t = new Date(value as string).getTime();
+  return Number.isNaN(t) || t > now + MAX_CLOCK_SKEW_MS ? new Date(now) : new Date(t);
+}
+
 @Injectable()
 export class SyncService {
   constructor(private prisma: PrismaService) {}
@@ -157,6 +169,8 @@ export class SyncService {
         if (payload[key]) payload[key] = new Date(payload[key]);
       }
 
+      payload.updatedAt = clampUpdatedAt(item.updatedAt);
+
       // Mốc do máy chủ gán (không tin giờ thiết bị): pull lọc theo cột này nên bản ghi sửa ngoại tuyến rồi push muộn
       // vẫn được các thiết bị khác kéo về
       payload.syncedAt = new Date();
@@ -167,8 +181,7 @@ export class SyncService {
       } else {
         // Không cho ghi đè bản ghi của user khác (hoặc danh mục hệ thống)
         if (existItem.userId !== userId) continue;
-        const incomingDate = new Date(item.updatedAt);
-        if (incomingDate > new Date(existItem.updatedAt)) {
+        if (payload.updatedAt > new Date(existItem.updatedAt)) {
           const { id: _id, ...data } = payload;
           await db[modelName].update({ where: { id: item.id }, data });
         }
