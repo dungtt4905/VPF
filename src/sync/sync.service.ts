@@ -8,7 +8,7 @@ type Row = Record<string, any>;
 type Model = 'category' | 'transaction' | 'budget' | 'budgetPlan' | 'budgetJar' | 'budgetCategory';
 
 const FIELDS: Record<Model, string[]> = {
-  category: ['id', 'userId', 'parentId', 'name', 'icon', 'color', 'type', 'isPredefined', 'createdAt', 'updatedAt', 'deletedAt'],
+  category: ['id', 'userId', 'parentId', 'name', 'icon', 'color', 'type', 'createdAt', 'updatedAt', 'deletedAt'],
   transaction: [
     'id', 'userId', 'categoryId', 'title', 'amount', 'type', 'paymentMethod', 'note',
     'imageUrl', 'imageKey', 'transactionAt', 'createdAt', 'updatedAt', 'deletedAt',
@@ -149,12 +149,9 @@ export class SyncService {
         if (item[key] !== undefined) payload[key] = item[key];
       }
 
-      // Gắn user; riêng danh mục hệ thống thì không thuộc user nào
-      if (modelName === 'category' && item.isPredefined) {
-        payload.userId = null;
-      } else {
-        payload.userId = userId;
-      }
+      // Mọi bản ghi sync thuộc user đang đăng nhập. Danh mục hệ thống (userId null) chỉ do server seed,
+      // không nhận cờ isPredefined từ client (xem system-categories.ts).
+      payload.userId = userId;
 
       for (const key of DATE_FIELDS) {
         if (payload[key]) payload[key] = new Date(payload[key]);

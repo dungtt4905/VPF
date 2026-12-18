@@ -2,6 +2,8 @@ import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { ValidationPipe } from "@nestjs/common";
 import { AppModule } from "./app.module";
+import { PrismaService } from "./prisma.service";
+import { seedSystemCategories } from "./system-categories";
 
 try {
   process.loadEnvFile();
@@ -11,6 +13,9 @@ try {
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
+  // Danh mục hệ thống do server giữ; giao dịch của app tham chiếu tới chúng nên phải có trước khi nhận request
+  await seedSystemCategories(app.get(PrismaService, { strict: false }));
 
   // Server chạy sau proxy của Render: lấy IP thật của client để giới hạn tần suất đúng
   app.getHttpAdapter().getInstance().set("trust proxy", 1);
