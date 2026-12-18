@@ -76,6 +76,7 @@ class _Adapter implements HttpClientAdapter {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() => Isar.initializeIsarCore(download: true));
 
   CategoryModel cat(String id) => CategoryModel()
@@ -162,5 +163,24 @@ void main() {
     await sync.syncNow();
 
     expect(await isar.categoryModels.filter().isSyncedEqualTo(false).count(), 0);
+  });
+
+  // Thay đổi dữ liệu local -> tự đồng bộ sau 3 giây. Đăng xuất (stopAutoSync) thì không được chạy nữa.
+  Future<int> pushesAfterLocalChange({required bool stop}) async {
+    final (isar, sync, adapter) = await setUp({'success': true}, seed: false);
+    sync.startAutoSync();
+    addTearDown(sync.stopAutoSync); // timer debounce còn treo sẽ chạm Isar đã đóng
+    if (stop) await sync.stopAutoSync();
+    await isar.writeTxn(() => isar.categoryModels.put(cat('late')));
+    await Future<void>.delayed(const Duration(milliseconds: 3600));
+    return adapter.pushes;
+  }
+
+  test('đối chứng: đang bật auto-sync thì thay đổi local được đẩy lên', () async {
+    expect(await pushesAfterLocalChange(stop: false), 1);
+  });
+
+  test('14-4: sau stopAutoSync, thay đổi local không còn kích hoạt đồng bộ', () async {
+    expect(await pushesAfterLocalChange(stop: true), 0);
   });
 }

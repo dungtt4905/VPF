@@ -31,6 +31,8 @@ class SyncService {
   bool _rerun = false;
   bool _started = false;
   Timer? _debounce;
+  Timer? _periodic;
+  final List<StreamSubscription<dynamic>> _subscriptions = [];
   bool _wasOffline = false;
 
   /// Bản ghi server từ chối vĩnh viễn (không phải của user / trỏ tới dữ liệu của người khác). Không đẩy lại trong phiên
@@ -51,22 +53,38 @@ class SyncService {
     }
 
     // Có mạng trở lại (từ trạng thái offline) -> đồng bộ ngay phần dữ liệu đã lưu local.
-    Connectivity().onConnectivityChanged.listen((results) {
+    _subscriptions.add(Connectivity().onConnectivityChanged.listen((results) {
       final offline = results.isEmpty || results.every((r) => r == ConnectivityResult.none);
       if (!offline && _wasOffline) onChange(null);
       _wasOffline = offline;
-    });
+    }));
 
     // Dự phòng: mạng/server/kho ảnh lỗi -> thử lại định kỳ khi còn việc chưa đồng bộ.
-    Timer.periodic(const Duration(minutes: 2), (_) async {
+    _periodic = Timer.periodic(const Duration(minutes: 2), (_) async {
       if (await _hasPendingWork()) await syncNow();
     });
 
-    _isar.transactionModels.watchLazy().listen(onChange);
-    _isar.categoryModels.watchLazy().listen(onChange);
-    _isar.budgetPlanModels.watchLazy().listen(onChange);
-    _isar.budgetJarModels.watchLazy().listen(onChange);
-    _isar.budgetCategoryModels.watchLazy().listen(onChange);
+    _subscriptions.addAll([
+      _isar.transactionModels.watchLazy().listen(onChange),
+      _isar.categoryModels.watchLazy().listen(onChange),
+      _isar.budgetPlanModels.watchLazy().listen(onChange),
+      _isar.budgetJarModels.watchLazy().listen(onChange),
+      _isar.budgetCategoryModels.watchLazy().listen(onChange),
+    ]);
+  }
+
+  /// Dừng tự động đồng bộ (khi đăng xuất): hủy timer và mọi listener để không còn chạy ngầm. [startAutoSync] bật lại được.
+  Future<void> stopAutoSync() async {
+    _started = false;
+    _debounce?.cancel();
+    _periodic?.cancel();
+    _debounce = _periodic = null;
+    for (final sub in _subscriptions) {
+      await sub.cancel();
+    }
+    _subscriptions.clear();
+    _blocked.clear(); // phiên mới (có thể là tài khoản khác) bắt đầu lại từ đầu
+    _wasOffline = false;
   }
 
   /// Chạy một vòng đồng bộ. Không ném lỗi: offline/lỗi server sẽ được thử lại ở lần sau.

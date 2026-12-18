@@ -61,6 +61,7 @@ class AuthCubit extends Cubit<AuthState> {
 
   Future<void> logout() async {
     emit(AuthLoading());
+    await _sync.stopAutoSync();
     await _repo.logout();
     emit(AuthUnauthenticated());
   }
