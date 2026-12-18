@@ -17,7 +17,7 @@ async function bootstrap() {
   // Danh mục hệ thống do server giữ; giao dịch của app tham chiếu tới chúng nên phải có trước khi nhận request
   await seedSystemCategories(app.get(PrismaService, { strict: false }));
 
-  // Server chạy sau proxy của Render: lấy IP thật của client để giới hạn tần suất đúng
+  // Server chạy sau proxy của Railway: lấy IP thật của client để giới hạn tần suất đúng
   app.getHttpAdapter().getInstance().set("trust proxy", 1);
 
   // App mobile không gửi header Origin nên không bị CORS chặn. Chỉ mở cho web origin khai báo trong CORS_ORIGINS
