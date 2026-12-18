@@ -6,6 +6,7 @@ import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { plainToInstance } from 'class-transformer';
+import { Prisma } from '@prisma/client';
 import { validate } from 'class-validator';
 import { LoginDto, RegisterDto } from './dto/auth.dto';
 
@@ -78,4 +79,17 @@ test('D4-4: login từ chối tài khoản đã xóa mềm, báo giống sai m�
   const service = new AuthService({ user: { findFirst: async () => user } } as any, new JwtService({ secret: ACCESS_SECRET }));
 
   await assert.rejects(service.login({ email: 'a@b.c', password: 'secret1' } as any), /Invalid credentials/);
+});
+
+test('D4-1/D4-2: lỗi trùng unique của DB (số điện thoại, hoặc email do đua điều kiện) trả 409, lỗi khác giữ nguyên', async () => {
+  process.env.JWT_SECRET = ACCESS_SECRET;
+  process.env.JWT_REFRESH_SECRET = REFRESH_SECRET;
+  const failWith = (err: Error) =>
+    new AuthService({ user: { findFirst: async () => null, create: async () => { throw err; } } } as any, new JwtService({ secret: ACCESS_SECRET }));
+  const p2002 = (target: string[]) => new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'x', meta: { target } });
+  const dto: any = { email: 'a@b.c', password: 'secret1', phoneNumber: '0900000000' };
+
+  await assert.rejects(failWith(p2002(['phoneNumber'])).register(dto), (e: any) => e.getStatus() === 409 && /Phone/.test(e.message));
+  await assert.rejects(failWith(p2002(['email'])).register(dto), (e: any) => e.getStatus() === 409 && /Email/.test(e.message));
+  await assert.rejects(failWith(new Error('db down')).register(dto), /db down/);
 });

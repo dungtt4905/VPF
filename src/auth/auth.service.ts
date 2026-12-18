@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { RegisterDto, LoginDto } from './dto/auth.dto';
 import { PrismaService } from '../prisma.service';
 import * as bcrypt from 'bcrypt';
+import { Prisma } from '@prisma/client';
 import { requireJwtSecret } from './jwt-secrets';
 
 @Injectable()
@@ -26,15 +27,26 @@ export class AuthService {
     const salt = await bcrypt.genSalt();
     const passwordHash = await bcrypt.hash(dto.password, salt);
 
-    const user = await this.prisma.user.create({
-      data: {
-        email: dto.email,
-        passwordHash,
-        name: dto.name || null,
-        phoneNumber: dto.phoneNumber || null,
-        authProvider: 'LOCAL',
-      },
-    });
+    let user;
+    try {
+      user = await this.prisma.user.create({
+        data: {
+          email: dto.email,
+          passwordHash,
+          name: dto.name || null,
+          phoneNumber: dto.phoneNumber || null,
+          authProvider: 'LOCAL',
+        },
+      });
+    } catch (e) {
+      // Trùng email/số điện thoại: kiểm tra ở trên không đủ (số điện thoại không được kiểm, và hai request đua nhau
+      // cùng qua bước kiểm tra), nên chặn lỗi unique của DB và trả 409 thay vì 500.
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+        const phone = String(e.meta?.target ?? '').includes('phone');
+        throw new ConflictException(phone ? 'Phone number already in use' : 'Email already in use');
+      }
+      throw e;
+    }
 
     return this.generateTokens(user.id, user.email || "", user.name, user.avatarUrl);
   }
