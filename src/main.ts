@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
+import { NestExpressApplication } from "@nestjs/platform-express";
 import { ValidationPipe } from "@nestjs/common";
 import { AppModule } from "./app.module";
 import { PrismaService } from "./prisma.service";
@@ -12,7 +13,10 @@ try {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // Tự cấu hình body parser để nâng giới hạn JSON: mặc định 100 KB, mà một lô push 100 bản ghi dài (ghi chú ~300 ký tự)
+  // đã ~90 KB. 1 MB dư ~11 lần cho lô 100 bản ghi nhưng vẫn đủ nhỏ để không thành cửa ngõ gửi dữ liệu khổng lồ.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
+  app.useBodyParser("json", { limit: "1mb" });
 
   // Danh mục hệ thống do server giữ; giao dịch của app tham chiếu tới chúng nên phải có trước khi nhận request
   await seedSystemCategories(app.get(PrismaService, { strict: false }));

@@ -46,6 +46,10 @@ const DATE_FIELDS = [
   'createdAt', 'updatedAt', 'deletedAt', 'transactionAt', 'startDate', 'endDate', 'periodStart', 'periodEnd', 'paidAt',
 ];
 
+// Mỗi lần push ~100 bản ghi (client chia lô) ≈ 100 lệnh ghi + vài truy vấn kiểm tra ≈ 125 truy vấn. Đã đo ~55 ms/truy vấn
+// từ máy dev tới DB cloud -> ~7 giây, vượt mốc mặc định 5 giây của Prisma (lỗi P2028). 30 giây = dư ~4 lần.
+const PUSH_TX_TIMEOUT_MS = 30_000;
+
 // Lùi mốc pull để không lỡ bản ghi của một push đang chạy dở (xem pull()).
 const PULL_OVERLAP_MS = 30_000;
 
@@ -67,17 +71,20 @@ export class SyncService {
 
   async push(userId: string, data: SyncPushDto) {
     // Toàn bộ push nằm trong một transaction: thứ tự category -> transaction -> budget -> plan -> jar -> liên kết
-    const rejected = await this.prisma.$transaction(async (tx) => {
-      const db = tx as any;
-      return [
-        ...(await this.processTable(db, 'category', userId, this.sortCategoriesParentFirst(data.categories))),
-        ...(await this.processTable(db, 'transaction', userId, data.transactions)),
-        ...(await this.processTable(db, 'budget', userId, data.budgets)),
-        ...(await this.processTable(db, 'budgetPlan', userId, data.budgetPlans)),
-        ...(await this.processTable(db, 'budgetJar', userId, data.budgetJars)),
-        ...(await this.processTable(db, 'budgetCategory', userId, data.budgetCategories)),
-      ];
-    });
+    const rejected = await this.prisma.$transaction(
+      async (tx) => {
+        const db = tx as any;
+        return [
+          ...(await this.processTable(db, 'category', userId, this.sortCategoriesParentFirst(data.categories))),
+          ...(await this.processTable(db, 'transaction', userId, data.transactions)),
+          ...(await this.processTable(db, 'budget', userId, data.budgets)),
+          ...(await this.processTable(db, 'budgetPlan', userId, data.budgetPlans)),
+          ...(await this.processTable(db, 'budgetJar', userId, data.budgetJars)),
+          ...(await this.processTable(db, 'budgetCategory', userId, data.budgetCategories)),
+        ];
+      },
+      { timeout: PUSH_TX_TIMEOUT_MS, maxWait: 10_000 },
+    );
 
     // `rejected` là trường thêm vào: app cũ bỏ qua nó, vẫn đọc `success` như trước
     return { success: true, timestamp: new Date().toISOString(), rejected };

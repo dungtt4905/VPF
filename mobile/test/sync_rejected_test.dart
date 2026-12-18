@@ -56,11 +56,15 @@ class _Adapter implements HttpClientAdapter {
   _Adapter(this.pushBody);
   final Map<String, dynamic> pushBody;
   int pushes = 0;
+  final List<Map<String, dynamic>> pushBodies = [];
 
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
     final isPush = options.path.endsWith('/sync/push');
-    if (isPush) pushes++;
+    if (isPush) {
+      pushes++;
+      pushBodies.add(options.data as Map<String, dynamic>);
+    }
     final body = isPush ? pushBody : {'timestamp': '2026-12-18T00:00:00.000Z'};
     return ResponseBody.fromString(jsonEncode(body), 200, headers: {
       Headers.contentTypeHeader: [Headers.jsonContentType],
@@ -82,7 +86,7 @@ void main() {
     ..createdAt = DateTime(2026, 12, 1)
     ..updatedAt = DateTime(2026, 12, 1);
 
-  Future<(Isar, SyncService, _Adapter)> setUp(Map<String, dynamic> pushBody) async {
+  Future<(Isar, SyncService, _Adapter)> setUp(Map<String, dynamic> pushBody, {bool seed = true}) async {
     final dir = await Directory.systemTemp.createTemp('isar_sync_test');
     final isar = await Isar.open(
       [TransactionModelSchema, CategoryModelSchema, BudgetPlanModelSchema, BudgetJarModelSchema, BudgetCategoryModelSchema],
@@ -93,7 +97,7 @@ void main() {
       await isar.close(deleteFromDisk: true);
       await dir.delete(recursive: true);
     });
-    await isar.writeTxn(() => isar.categoryModels.putAll([cat('ok'), cat('blocked'), cat('older')]));
+    if (seed) await isar.writeTxn(() => isar.categoryModels.putAll([cat('ok'), cat('blocked'), cat('older')]));
     final adapter = _Adapter(pushBody);
     final sync = SyncService(isar, DioClient(_Storage(), adapter: adapter), _Storage(), _Txns(), _Avatar(), _Plans());
     return (isar, sync, adapter);
@@ -117,6 +121,39 @@ void main() {
 
     await sync.syncNow(); // chỉ còn bản bị chặn -> không gọi push nữa
     expect(adapter.pushes, 1);
+  });
+
+  test('push chia lô 100 bản ghi/request và danh mục cha luôn đến server trước con', () async {
+    final (isar, sync, adapter) = await setUp({'success': true}, seed: false);
+    // 150 danh mục xếp chuỗi: c149 là cha của c148 ... của c0; lưu theo thứ tự con trước cha để buộc phải sắp xếp lại.
+    final chain = [for (var i = 0; i < 150; i++) cat('c$i')..parentId = i == 149 ? null : 'c${i + 1}'];
+    await isar.writeTxn(() => isar.categoryModels.putAll(chain));
+    final tx = TransactionModel()
+      ..syncId = 't0'
+      ..categoryId = 'c0'
+      ..title = 't'
+      ..amount = 1
+      ..type = TransactionType.expense
+      ..paymentMethod = 'CASH'
+      ..isSynced = false
+      ..transactionAt = DateTime(2026, 12, 1)
+      ..createdAt = DateTime(2026, 12, 1)
+      ..updatedAt = DateTime(2026, 12, 1);
+    await isar.writeTxn(() => isar.transactionModels.put(tx));
+
+    await sync.syncNow();
+
+    expect(adapter.pushes, 2); // 151 bản ghi -> 100 + 51
+    final sizes = [
+      for (final b in adapter.pushBodies) b.values.fold<int>(0, (n, v) => n + (v as List).length),
+    ];
+    expect(sizes, [100, 51]);
+    final order = [for (final b in adapter.pushBodies) ...(b['categories'] as List).map((c) => c['id'] as String)];
+    for (var i = 0; i < 149; i++) {
+      expect(order.indexOf('c${i + 1}') < order.indexOf('c$i'), isTrue, reason: 'cha c${i + 1} phải đứng trước con c$i');
+    }
+    expect(await isar.categoryModels.filter().isSyncedEqualTo(false).count(), 0);
+    expect(await isar.transactionModels.filter().isSyncedEqualTo(false).count(), 0);
   });
 
   test('server cũ không trả rejected: mọi bản ghi được đánh dấu đã đồng bộ như trước', () async {

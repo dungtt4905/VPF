@@ -15,6 +15,7 @@ function matches(row: Row, where: Row = {}): boolean {
 
 export function makeFakeDb(seed: Record<string, Row[]> = {}) {
   const tables: Record<string, Row[]> = {};
+  const txOptions: Row[] = []; // tùy chọn của mỗi lần gọi $transaction
   const table = (name: string) => (tables[name] ??= []);
   for (const [name, rows] of Object.entries(seed)) table(name).push(...rows.map((r) => ({ ...r })));
 
@@ -30,6 +31,6 @@ export function makeFakeDb(seed: Record<string, Row[]> = {}) {
   });
 
   const db: Row = new Proxy({} as Row, { get: (t, name: string) => (name in t ? t[name] : model(name)) });
-  db.$transaction = async (fn: (tx: Row) => Promise<unknown>) => fn(db);
-  return { db, tables };
+  db.$transaction = async (fn: (tx: Row) => Promise<unknown>, options: Row = {}) => (txOptions.push(options), fn(db));
+  return { db, tables, txOptions };
 }

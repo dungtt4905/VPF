@@ -16,6 +16,10 @@ import 'secure_storage_service.dart';
 /// Đồng bộ 2 chiều Isar <-> server (offline-first, Last-Write-Wins theo updatedAt).
 /// Luồng: upload ảnh chờ -> push bản ghi chưa sync -> pull bản ghi mới từ server.
 class SyncService {
+  /// Số bản ghi tối đa mỗi request push. ~100 bản ghi ≈ 50-90 KB JSON (dưới giới hạn 1 MB của server) và vừa trong
+  /// thời gian tối đa 30 giây của giao dịch phía server (xem sync.service.ts).
+  static const _pushBatchSize = 100;
+
   final Isar _isar;
   final DioClient _api;
   final SecureStorageService _storage;
@@ -117,10 +121,67 @@ class SyncService {
     );
   }
 
+  /// Chia bản ghi chờ đẩy thành các lô tối đa [_pushBatchSize] bản ghi mỗi request (xem hằng số). Thứ tự bảng giữ nguyên
+  /// (danh mục -> giao dịch -> kế hoạch -> hũ -> liên kết) và danh mục cha đứng trước con, vì server từ chối bản ghi
+  /// trỏ tới danh mục/kế hoạch/hũ chưa có; một lô lỗi thì các lô trước đó đã được đánh dấu đã đồng bộ.
   Future<void> _push() async {
-    final (:cats, :txns, :plans, :jars, :links) = await _unsynced();
-    if (cats.isEmpty && txns.isEmpty && plans.isEmpty && jars.isEmpty && links.isEmpty) return;
+    final u = await _unsynced();
+    final cats = _parentFirst(u.cats);
+    var c = 0, t = 0, p = 0, j = 0, l = 0;
+    while (c < cats.length || t < u.txns.length || p < u.plans.length || j < u.jars.length || l < u.links.length) {
+      var room = _pushBatchSize;
+      List<T> take<T>(List<T> all, int from) => all.skip(from).take(room).toList();
+      final cs = take(cats, c);
+      room -= cs.length;
+      final ts = take(u.txns, t);
+      room -= ts.length;
+      final ps = take(u.plans, p);
+      room -= ps.length;
+      final js = take(u.jars, j);
+      room -= js.length;
+      final ls = take(u.links, l);
+      c += cs.length;
+      t += ts.length;
+      p += ps.length;
+      j += js.length;
+      l += ls.length;
+      await _pushChunk(cs, ts, ps, js, ls);
+    }
+  }
 
+  /// Danh mục cha trước, con sau (hỗ trợ nhiều cấp). Vòng cha-con bất thường thì giữ nguyên phần còn lại, không treo.
+  List<CategoryModel> _parentFirst(List<CategoryModel> cats) {
+    final ids = {for (final c in cats) c.syncId};
+    final sorted = <CategoryModel>[];
+    final placed = <String>{};
+    var remaining = [...cats];
+    while (remaining.isNotEmpty) {
+      final next = <CategoryModel>[];
+      for (final c in remaining) {
+        final parent = c.parentId;
+        if (parent == null || !ids.contains(parent) || placed.contains(parent)) {
+          sorted.add(c);
+          placed.add(c.syncId);
+        } else {
+          next.add(c);
+        }
+      }
+      if (next.length == remaining.length) {
+        sorted.addAll(next);
+        break;
+      }
+      remaining = next;
+    }
+    return sorted;
+  }
+
+  Future<void> _pushChunk(
+    List<CategoryModel> cats,
+    List<TransactionModel> txns,
+    List<BudgetPlanModel> plans,
+    List<BudgetJarModel> jars,
+    List<BudgetCategoryModel> links,
+  ) async {
     final res = await _api.dio.post('/sync/push', data: {
       'categories': cats.map((e) => e.toJson()).toList(),
       'transactions': txns.map((e) => e.toJson()).toList(),

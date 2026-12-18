@@ -109,3 +109,9 @@ test('6-4: push trả danh sách bản ghi bị từ chối kèm lý do', async 
   const got = res.rejected.map((r: any) => `${r.table}:${r.id}:${r.reason}`).sort();
   assert.deepEqual(got, ['category:bad:bad_reference', 'category:mine:older', 'category:theirs:not_owner', 'transaction:t1:bad_reference']);
 });
+
+test('6-12: push chạy trong transaction với timeout 30 giây (mặc định 5 giây không đủ cho ~100 bản ghi)', async () => {
+  const { db, txOptions } = makeFakeDb();
+  await new SyncService(db as any).push('u1', {} as any);
+  assert.equal(txOptions[0]!.timeout, 30_000);
+});
