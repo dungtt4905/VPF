@@ -44,3 +44,49 @@ test('6-3: clampUpdatedAt giữ nguyên giờ hợp lệ, kẹp giờ tương la
   assert.equal(clampUpdatedAt('không phải ngày', now).getTime(), now);
   assert.equal(clampUpdatedAt(undefined, now).getTime(), now);
 });
+
+test('6-5: giao dịch không được trỏ tới danh mục của user khác', async () => {
+  const { db, tables } = makeFakeDb({ category: [{ id: 'theirs', userId: 'u2', updatedAt: new Date(NOW) }] });
+  const svc = new SyncService(db as any);
+  await svc.push('u1', { transactions: [{ id: 't1', categoryId: 'theirs', amount: 1, type: 'EXPENSE', updatedAt: NOW }] } as any);
+
+  assert.equal(tables['transaction']?.length ?? 0, 0);
+});
+
+test('6-5: giao dịch trỏ được tới danh mục của mình, danh mục hệ thống, và danh mục mới trong cùng lô', async () => {
+  const { db, tables } = makeFakeDb({
+    category: [
+      { id: 'sys', userId: null, isPredefined: true, updatedAt: new Date(NOW) },
+      { id: 'mine', userId: 'u1', updatedAt: new Date(NOW) },
+    ],
+  });
+  const svc = new SyncService(db as any);
+  const t = (id: string, categoryId: string) => ({ id, categoryId, amount: 1, type: 'EXPENSE', updatedAt: NOW });
+  await svc.push('u1', {
+    categories: [cat({ id: 'new' })],
+    transactions: [t('t1', 'sys'), t('t2', 'mine'), t('t3', 'new')],
+  } as any);
+
+  assert.deepEqual(tables['transaction']!.map((r) => r.id).sort(), ['t1', 't2', 't3']);
+});
+
+test('6-5: danh mục con không được trỏ tới cha của user khác; cha cùng lô thì được', async () => {
+  const { db, tables } = makeFakeDb({ category: [{ id: 'theirs', userId: 'u2', updatedAt: new Date(NOW) }] });
+  const svc = new SyncService(db as any);
+  await svc.push('u1', {
+    categories: [cat({ id: 'bad', parentId: 'theirs' }), cat({ id: 'child', parentId: 'parent' }), cat({ id: 'parent' })],
+  } as any);
+
+  assert.deepEqual(tables['category']!.map((r) => r.id).filter((id) => id !== 'theirs').sort(), ['child', 'parent']);
+});
+
+test('6-5: liên kết ngân sách không được trỏ tới kế hoạch/hũ của user khác', async () => {
+  const { db, tables } = makeFakeDb({
+    budgetPlan: [{ id: 'planX', userId: 'u2', updatedAt: new Date(NOW) }],
+    budgetJar: [{ id: 'jarX', userId: 'u2', updatedAt: new Date(NOW) }],
+  });
+  const svc = new SyncService(db as any);
+  await svc.push('u1', { budgetCategories: [{ id: 'l1', planId: 'planX', jarId: 'jarX', categoryId: null, updatedAt: NOW }] } as any);
+
+  assert.equal(tables['budgetCategory']?.length ?? 0, 0);
+});

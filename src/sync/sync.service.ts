@@ -25,6 +25,23 @@ const FIELDS: Record<Model, string[]> = {
   budgetCategory: ['id', 'userId', 'planId', 'jarId', 'categoryId', 'categoryName', 'createdAt', 'updatedAt', 'deletedAt'],
 };
 
+// Khóa ngoại mà client điền vào: chỉ chấp nhận khi trỏ tới bản ghi của user (danh mục thì cho thêm danh mục hệ thống)
+const REFS: Record<Model, { field: string; model: Model }[]> = {
+  category: [{ field: 'parentId', model: 'category' }],
+  transaction: [{ field: 'categoryId', model: 'category' }],
+  budget: [{ field: 'categoryId', model: 'category' }],
+  budgetPlan: [],
+  budgetJar: [{ field: 'planId', model: 'budgetPlan' }],
+  budgetCategory: [
+    { field: 'planId', model: 'budgetPlan' },
+    { field: 'jarId', model: 'budgetJar' },
+    { field: 'categoryId', model: 'category' },
+  ],
+};
+
+/** Bản ghi server không ghi: `older` là bản server đã mới hơn hoặc bằng (client không cần đẩy lại). */
+export type Rejection = { table: Model; id: string; reason: 'not_owner' | 'bad_reference' | 'older' };
+
 const DATE_FIELDS = [
   'createdAt', 'updatedAt', 'deletedAt', 'transactionAt', 'startDate', 'endDate', 'periodStart', 'periodEnd', 'paidAt',
 ];
@@ -145,16 +162,30 @@ export class SyncService {
     modelName: Model,
     userId: string,
     incomingData?: Row[],
-  ) {
-    if (!incomingData || incomingData.length === 0) return;
+  ): Promise<Rejection[]> {
+    const rejected: Rejection[] = [];
+    if (!incomingData || incomingData.length === 0) return rejected;
 
     const ids = incomingData.map((item) => item.id);
     const existingRecords: Row[] = await db[modelName].findMany({ where: { id: { in: ids } } });
     const existingMap = new Map<string, Row>(existingRecords.map((item) => [item.id, item]));
+    const validRefs = await this.loadValidRefs(db, modelName, userId, incomingData);
+    const accepted = new Set<string>(); // id đã ghi trong lô này (danh mục con có thể trỏ tới cha cùng lô)
 
     // Tuần tự (không Promise.all) để giữ thứ tự cha -> con trong transaction
     for (const item of incomingData) {
       const existItem = existingMap.get(item.id);
+      const reject = (reason: Rejection['reason']) => void rejected.push({ table: modelName, id: item.id, reason });
+
+      // Khóa ngoại phải trỏ tới bản ghi của chính user (hoặc danh mục hệ thống), không phải của người khác
+      const badRef = REFS[modelName].some((ref) => {
+        const target = item[ref.field];
+        return target != null && !validRefs[ref.field]!.has(target) && !(ref.model === modelName && accepted.has(target));
+      });
+      if (badRef) {
+        reject('bad_reference');
+        continue;
+      }
 
       const payload: Row = {};
       for (const key of FIELDS[modelName]) {
@@ -178,14 +209,34 @@ export class SyncService {
       // Last-Write-Wins
       if (!existItem) {
         await db[modelName].create({ data: payload });
+        accepted.add(item.id);
       } else {
         // Không cho ghi đè bản ghi của user khác (hoặc danh mục hệ thống)
-        if (existItem.userId !== userId) continue;
+        if (existItem.userId !== userId) {
+          reject('not_owner');
+          continue;
+        }
         if (payload.updatedAt > new Date(existItem.updatedAt)) {
           const { id: _id, ...data } = payload;
           await db[modelName].update({ where: { id: item.id }, data });
+        } else {
+          reject('older');
         }
+        accepted.add(item.id);
       }
     }
+    return rejected;
+  }
+
+  /** Với mỗi khóa ngoại của bảng, trả về tập id (trong lô này) mà user được phép trỏ tới. */
+  private async loadValidRefs(db: any, modelName: Model, userId: string, rows: Row[]) {
+    const result: Record<string, Set<string>> = {};
+    for (const ref of REFS[modelName]) {
+      const wanted = [...new Set(rows.map((r) => r[ref.field]).filter((v) => v != null))];
+      const owner = ref.model === 'category' ? { OR: [{ userId }, { userId: null }] } : { userId };
+      const found: Row[] = wanted.length ? await db[ref.model].findMany({ where: { id: { in: wanted }, ...owner } }) : [];
+      result[ref.field] = new Set(found.map((r) => r.id));
+    }
+    return result;
   }
 }
