@@ -10,6 +10,6 @@ export class StorageController {
   @Post('presigned-url')
   @UseGuards(JwtAuthGuard)
   getPresignedUrl(@Body() dto: PresignedUrlDto) {
-    return this.storageService.generatePresignedUrl(dto.fileName, dto.contentType);
+    return this.storageService.generatePresignedUrl(dto.contentType);
   }
 }

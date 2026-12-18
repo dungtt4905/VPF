@@ -2,14 +2,16 @@ import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { v4 as uuidv4 } from 'uuid';
-import * as path from 'node:path';
+import { IMAGE_EXTENSIONS } from './dto/storage.dto';
 
 const URL_EXPIRES_IN_SECONDS = 5 * 60;
 
 /**
  * Lưu ảnh trên Supabase Storage thông qua S3 API.
  * Giữ nguyên hợp đồng API: { uploadUrl, publicUrl, key }.
- * Client upload bằng PUT tới uploadUrl, với header Content-Type trùng contentType đã gửi lên.
+ * Client upload bằng PUT tới uploadUrl với header Content-Type trùng contentType đã gửi lên. Lưu ý: URL chỉ ký
+ * header host, nên Content-Type KHÔNG nằm trong chữ ký; người cầm URL vẫn PUT được loại khác. Muốn chặn thật phải
+ * giới hạn MIME ở bucket Supabase (xem luu_y_chinh_sua.md).
  */
 @Injectable()
 export class StorageService {
@@ -30,9 +32,9 @@ export class StorageService {
     },
   });
 
-  async generatePresignedUrl(fileName: string, contentType: string) {
-    const ext = path.extname(fileName).toLowerCase().replace(/[^.a-z0-9]/g, '').slice(0, 10);
-    const key = `${uuidv4()}${ext}`;
+  async generatePresignedUrl(contentType: string) {
+    // Đuôi lấy từ contentType đã được kiểm (chỉ ảnh), không tin đuôi trong fileName
+    const key = `${uuidv4()}${IMAGE_EXTENSIONS[contentType] ?? ''}`;
 
     const uploadUrl = await getSignedUrl(
       this.s3,
