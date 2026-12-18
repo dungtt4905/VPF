@@ -21,6 +21,9 @@ async function bootstrap() {
   // Danh mục hệ thống do server giữ; giao dịch của app tham chiếu tới chúng nên phải có trước khi nhận request
   await seedSystemCategories(app.get(PrismaService, { strict: false }));
 
+  // Để Nest gọi onModuleDestroy (đóng DB) khi nhận SIGTERM lúc Railway redeploy
+  app.enableShutdownHooks();
+
   // Server chạy sau proxy của Railway: lấy IP thật của client để giới hạn tần suất đúng
   app.getHttpAdapter().getInstance().set("trust proxy", 1);
 
